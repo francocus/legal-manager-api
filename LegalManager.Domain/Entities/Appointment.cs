@@ -25,6 +25,9 @@ namespace LegalManager.Domain.Entities
         public string? Area { get; private set; }
         public string? Location { get; private set; }
         public string? Notes { get; private set; }
+        public bool IsVirtual { get; private set; }
+        public string? MeetingUrl { get; private set; }
+        public DateTime? ReminderEmailSentAt { get; private set; }
         public Guid ClientId { get; private set; }
         public Guid LawyerId { get; private set; }
         public Guid? CaseId { get; private set; }
@@ -37,7 +40,7 @@ namespace LegalManager.Domain.Entities
             Reason = string.Empty;
         }
 
-        public Appointment(string title, DateOnly date, TimeOnly time, TimeOnly endTime, string? reason, string? area, string? location, string? notes, Guid clientId, Guid lawyerId, Guid? caseId)
+        public Appointment(string title, DateOnly date, TimeOnly time, TimeOnly endTime, string? reason, string? area, string? location, string? notes, Guid clientId, Guid lawyerId, Guid? caseId, bool isVirtual = false, string? meetingUrl = null)
         {
             if (string.IsNullOrWhiteSpace(title))
                 throw new ArgumentException("El título es obligatorio.", nameof(title));
@@ -61,6 +64,8 @@ namespace LegalManager.Domain.Entities
             Area = area;
             Location = location;
             Notes = notes;
+            IsVirtual = isVirtual;
+            MeetingUrl = isVirtual ? (string.IsNullOrWhiteSpace(meetingUrl) ? null : meetingUrl.Trim()) : null;
             ClientId = clientId;
             LawyerId = lawyerId;
             CaseId = caseId;
@@ -98,12 +103,24 @@ namespace LegalManager.Domain.Entities
             Time = newTime;
             EndTime = newEndTime;
             Status = AppointmentStatus.Pendiente;
+            ReminderEmailSentAt = null;
         }
 
-        public void UpdateNotes(string? location, string? notes)
+        public void UpdateNotes(string? location, string? notes, bool? isVirtual = null, string? meetingUrl = null)
         {
             Location = location;
             Notes = notes;
+            if (isVirtual.HasValue)
+                IsVirtual = isVirtual.Value;
+            if (meetingUrl != null)
+                MeetingUrl = IsVirtual ? (string.IsNullOrWhiteSpace(meetingUrl) ? null : meetingUrl.Trim()) : null;
+            else if (!IsVirtual)
+                MeetingUrl = null;
+        }
+
+        public void MarkReminderEmailSent()
+        {
+            ReminderEmailSentAt = DateTime.UtcNow;
         }
 
         public void Deactivate()

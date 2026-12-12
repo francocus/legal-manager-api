@@ -126,6 +126,15 @@ namespace LegalManager.Presentation.Controllers
         }
 
         [Authorize(Policy = Policies.AdminOrLawyer)]
+        [HttpPost("{id}/send-reminder-email")]
+        public async Task<IActionResult> SendReminderEmail([FromRoute] Guid id, [FromQuery] string kind = "hearing", CancellationToken cancellationToken = default)
+        {
+            var sent = await caseService.SendCaseReminderEmailAsync(id, kind, cancellationToken);
+            if (!sent) return NotFound($"No existe un elemento con el id {id}.");
+            return Ok(new { message = "Recordatorio por correo enviado." });
+        }
+
+        [Authorize(Policy = Policies.AdminOrLawyer)]
         [HttpDelete("{id}")]
         public async Task<ActionResult> Delete([FromRoute] Guid id, CancellationToken cancellationToken)
         {

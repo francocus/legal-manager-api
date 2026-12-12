@@ -22,7 +22,8 @@ namespace LegalManager.Application.Appointments.Services
         IAppointmentRepository appointmentsRepository,
         IUserRepository usersRepository,
         ICaseRepository casesRepository,
-        ICurrentUser currentUser) : IAppointmentService
+        ICurrentUser currentUser,
+        INotificationEmailService notificationEmailService) : IAppointmentService
     {
         public async Task<AppointmentResponse> CreateAsync(CreateAppointmentRequest request, CancellationToken cancellationToken = default)
         {
@@ -45,13 +46,16 @@ namespace LegalManager.Application.Appointments.Services
             await EnsureCanCreateAsync(request, relatedCase, cancellationToken);
 
             var area = relatedCase != null ? relatedCase.Area : request.Area;
-            var appointment = new Appointment(request.Title, request.Date, request.Time, request.EndTime, request.Reason, area, request.Location, request.Notes, request.ClientId, request.LawyerId, request.CaseId);
+            var appointment = new Appointment(request.Title, request.Date, request.Time, request.EndTime, request.Reason, area, request.Location, request.Notes, request.ClientId, request.LawyerId, request.CaseId, request.IsVirtual, request.MeetingUrl);
 
             if (await appointmentsRepository.HasScheduleConflictAsync(request.LawyerId, request.Date, request.Time, request.EndTime, null, cancellationToken))
                 throw new InvalidOperationException("El abogado ya tiene un turno en ese horario.");
 
             appointmentsRepository.Add(appointment);
             await appointmentsRepository.SaveAsync(cancellationToken);
+
+            await NotifyAppointmentAsync(appointment, "Nuevo turno registrado", cancellationToken);
+
             return AppointmentResponse.Desde(appointment);
         }
 
@@ -178,6 +182,7 @@ namespace LegalManager.Application.Appointments.Services
 
             appointment.Confirm();
             await appointmentsRepository.SaveAsync(cancellationToken);
+            await NotifyAppointmentAsync(appointment, "Turno confirmado", cancellationToken);
             return AppointmentResponse.Desde(appointment);
         }
 
@@ -190,6 +195,7 @@ namespace LegalManager.Application.Appointments.Services
 
             appointment.Cancel();
             await appointmentsRepository.SaveAsync(cancellationToken);
+            await NotifyAppointmentAsync(appointment, "Turno cancelado", cancellationToken);
             return AppointmentResponse.Desde(appointment);
         }
 
@@ -205,7 +211,59 @@ namespace LegalManager.Application.Appointments.Services
 
             appointment.Reschedule(request.Date, request.Time, request.EndTime);
             await appointmentsRepository.SaveAsync(cancellationToken);
+            await NotifyAppointmentAsync(appointment, "Turno reprogramado", cancellationToken);
             return AppointmentResponse.Desde(appointment);
+        }
+
+        public async Task<bool> SendReminderEmailAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var appointment = await appointmentsRepository.GetByIdAsync(id, cancellationToken);
+            if (appointment == null) return false;
+
+            EnsureCanAccess(appointment);
+
+            await NotifyAppointmentAsync(appointment, "Recordatorio de turno", cancellationToken);
+            appointment.MarkReminderEmailSent();
+            await appointmentsRepository.SaveAsync(cancellationToken);
+            return true;
+        }
+
+        private async Task NotifyAppointmentAsync(Appointment appointment, string eventTitle, CancellationToken cancellationToken)
+        {
+            var client = await usersRepository.GetByIdAsync(appointment.ClientId, cancellationToken);
+            var lawyer = await usersRepository.GetByIdAsync(appointment.LawyerId, cancellationToken);
+
+            if (client != null)
+            {
+                await notificationEmailService.SendAppointmentNotificationAsync(
+                    client.Email,
+                    client.FullName,
+                    eventTitle,
+                    appointment.Title,
+                    appointment.Date,
+                    appointment.Time,
+                    appointment.Location,
+                    appointment.IsVirtual,
+                    appointment.MeetingUrl,
+                    $"Con Dr./Dra. {lawyer?.FullName ?? "Cantori Abogados"}.",
+                    cancellationToken);
+            }
+
+            if (lawyer != null)
+            {
+                await notificationEmailService.SendAppointmentNotificationAsync(
+                    lawyer.Email,
+                    lawyer.FullName,
+                    eventTitle,
+                    appointment.Title,
+                    appointment.Date,
+                    appointment.Time,
+                    appointment.Location,
+                    appointment.IsVirtual,
+                    appointment.MeetingUrl,
+                    $"Cliente: {client?.FullName ?? "Cliente"}.",
+                    cancellationToken);
+            }
         }
 
         public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)

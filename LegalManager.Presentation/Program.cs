@@ -63,6 +63,8 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
 builder.Services.AddScoped<IAccountEmailService, SmtpAccountEmailService>();
+builder.Services.AddScoped<INotificationEmailService, SmtpNotificationEmailService>();
+builder.Services.AddHostedService<ReminderBackgroundService>();
 builder.Services.AddScoped<AccountConfirmationService>();
 
 var azureStorageConn = builder.Configuration["AzureStorage:ConnectionString"];

@@ -10,7 +10,8 @@ namespace LegalManager.Application.Cases.DTOs
         IReadOnlyList<Guid> LawyerIds, bool Active,
         bool IsExtrajudicial, string? Cuij, string? MedicalExpert,
         DateOnly? NextHearingDate, string? NextHearingTime, string? NextHearingLocation,
-        string? NextHearingNotes, string? TimelineJson, string? ChecklistJson)
+        string? NextHearingNotes, string? TimelineJson, string? ChecklistJson,
+        DateOnly? CriticalDeadlineDate = null, string? CriticalDeadlineLabel = null)
     {
         public static CaseResponse Desde(Case c) => new(
             c.Id, c.CaseNumber, c.Title, c.Area, c.Status,
@@ -18,6 +19,7 @@ namespace LegalManager.Application.Cases.DTOs
             c.Description, c.Notes, c.ClientId, c.CreatedByUserId, c.LawyerIds, c.Active,
             c.IsExtrajudicial, c.Cuij, c.MedicalExpert,
             c.NextHearingDate, c.NextHearingTime, c.NextHearingLocation,
-            c.NextHearingNotes, c.TimelineJson, c.ChecklistJson);
+            c.NextHearingNotes, c.TimelineJson, c.ChecklistJson,
+            c.CriticalDeadlineDate, c.CriticalDeadlineLabel);
     }
 }

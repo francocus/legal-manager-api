@@ -18,5 +18,7 @@ namespace LegalManager.Application.Appointments.DTOs
         [param: StringLength(FieldLengths.LongText)] string? Notes,
         Guid ClientId,
         Guid LawyerId,
-        Guid? CaseId);
+        Guid? CaseId,
+        bool IsVirtual = false,
+        [param: StringLength(500)] string? MeetingUrl = null);
 }

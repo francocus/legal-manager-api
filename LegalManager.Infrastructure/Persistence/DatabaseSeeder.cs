@@ -21,7 +21,7 @@ namespace LegalManager.Infrastructure.Persistence
             // Verificamos si los usuarios de la seed de prueba ya existen en la base de datos
             var hasDemoLawyer = await context.Set<Lawyer>().AnyAsync(l => l.Email == "abogado@legalmanager.local");
             var hasDemoClient = await context.Set<Client>().AnyAsync(c => c.Email == "cliente@legalmanager.local");
-            var hasCantoriDemo = await context.Set<Lawyer>().AnyAsync(l => l.Email == "pablo@estudiocantori.com.ar" && l.BarNumber == "LIV040");
+            var hasCantoriDemo = await context.Cases.AnyAsync(c => c.CaseNumber == "EXP-2026-C06");
 
             // Si falta alguno de los roles de prueba (como ocurre al desplegar sobre una base con datos viejos),
             // o si se solicitó explícitamente, forzamos el reseteo limpio completo.
@@ -364,7 +364,9 @@ namespace LegalManager.Infrastructure.Persistence
                 nextHearingDate: DateOnly.FromDateTime(DateTime.Now.AddDays(1)),
                 nextHearingTime: "11:00",
                 nextHearingLocation: "Comisión Médica N° 7 — Bv. Oroño 1200, Rosario",
-                nextHearingNotes: "Asistir con DNI original y estudios médicos impresos.");
+                nextHearingNotes: "Asistir con DNI original y estudios médicos impresos.",
+                criticalDeadlineDate: DateOnly.FromDateTime(DateTime.Now.AddDays(5)),
+                criticalDeadlineLabel: "Presentar estudios ante Comisión Médica");
             context.Cases.Add(cantoriCase3);
 
             var cantoriCase4 = new Case(
@@ -400,6 +402,24 @@ namespace LegalManager.Infrastructure.Persistence
             cantoriCase5.AddLawyer(gonzaloLawyer);
             cantoriCase5.UpdateCantoriMeta(isExtrajudicial: false, cuij: "21-04118290-1");
             context.Cases.Add(cantoriCase5);
+
+            var cantoriCase6 = new Case(
+                "EXP-2026-C06",
+                "Despido sin causa y diferencias salariales (Intercambio telegráfico)",
+                "Laboral",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-6)),
+                "Reclamo laboral por despido sin causa, trabajo parcialmente no registrado e indemnización Art. 245 LCT.",
+                "Intercambio telegráfico en curso. Urgente respuesta de TCL.",
+                lauraClient.Id,
+                pabloLawyer,
+                pabloAdmin.Id);
+            cantoriCase6.UpdateCantoriMeta(
+                isExtrajudicial: true,
+                timelineJson: "[{\"id\":\"tl-602\",\"date\":\"" + DateTime.Now.AddDays(-2).ToString("yyyy-MM-dd") + "\",\"text\":\"Se remitió telegrama laboral intimando registro y pago de indemnización.\",\"author\":\"Pablo Cantori\",\"clientVisible\":true},{\"id\":\"tl-601\",\"date\":\"" + DateTime.Now.AddDays(-6).ToString("yyyy-MM-dd") + "\",\"text\":\"Consulta inicial y análisis de recibos de sueldo.\",\"author\":\"Pablo Cantori\",\"clientVisible\":true}]",
+                checklistJson: "{\"templateKey\":\"despidos\",\"items\":[{\"id\":\"chk-601\",\"label\":\"DNI (anverso y reverso)\",\"checked\":true},{\"id\":\"chk-602\",\"label\":\"Recibos de sueldo (últimos 12 meses)\",\"checked\":true},{\"id\":\"chk-603\",\"label\":\"Telegramas laborales enviados y recibidos\",\"checked\":false},{\"id\":\"chk-604\",\"label\":\"Mensajes, mails o comunicaciones del empleador\",\"checked\":false},{\"id\":\"chk-605\",\"label\":\"Liquidación final (si fue entregada)\",\"checked\":false}]}",
+                criticalDeadlineDate: DateOnly.FromDateTime(DateTime.Now.AddDays(2)),
+                criticalDeadlineLabel: "Vence plazo 48 hs para contestar TCL");
+            context.Cases.Add(cantoriCase6);
 
             await context.SaveChangesAsync();
 
@@ -439,10 +459,12 @@ namespace LegalManager.Infrastructure.Persistence
                 "Traer presupuesto del taller por choque",
                 "Civil",
                 "Cantori Abogados · Zona Rosario (Presencial o a distancia)",
-                "",
+                "Consulta por videollamada con el Dr. Pablo Cantori.",
                 lauraClient.Id,
                 pabloLawyer.Id,
-                cantoriCase2.Id);
+                cantoriCase2.Id,
+                isVirtual: true,
+                meetingUrl: "https://meet.google.com/cantori-consulta-demo");
             context.Appointments.Add(cApp2);
 
             await context.SaveChangesAsync();

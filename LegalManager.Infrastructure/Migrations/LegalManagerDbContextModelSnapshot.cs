@@ -65,12 +65,19 @@ namespace LegalManager.Infrastructure.Migrations
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time");
 
+                    b.Property<bool>("IsVirtual")
+                        .HasColumnType("bit");
+
                     b.Property<Guid>("LawyerId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Location")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("MeetingUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(4000)
@@ -79,6 +86,9 @@ namespace LegalManager.Infrastructure.Migrations
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReminderEmailSentAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -136,6 +146,13 @@ namespace LegalManager.Infrastructure.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateOnly?>("CriticalDeadlineDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("CriticalDeadlineLabel")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
                     b.Property<string>("Cuij")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
@@ -143,9 +160,15 @@ namespace LegalManager.Infrastructure.Migrations
                     b.Property<DateTime?>("DeactivatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DeadlineReminderSentAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Description")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime?>("HearingReminderSentAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<bool>("IsExtrajudicial")
                         .HasColumnType("bit");

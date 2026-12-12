@@ -31,6 +31,10 @@ namespace LegalManager.Domain.Entities
         public string? NextHearingNotes { get; private set; }
         public string? TimelineJson { get; private set; }
         public string? ChecklistJson { get; private set; }
+        public DateOnly? CriticalDeadlineDate { get; private set; }
+        public string? CriticalDeadlineLabel { get; private set; }
+        public DateTime? HearingReminderSentAt { get; private set; }
+        public DateTime? DeadlineReminderSentAt { get; private set; }
 
         private Case()
         {
@@ -108,7 +112,10 @@ namespace LegalManager.Domain.Entities
             string? nextHearingLocation = null,
             string? nextHearingNotes = null,
             string? timelineJson = null,
-            string? checklistJson = null)
+            string? checklistJson = null,
+            DateOnly? criticalDeadlineDate = null,
+            bool clearCriticalDeadlineDate = false,
+            string? criticalDeadlineLabel = null)
         {
             if (isExtrajudicial.HasValue)
                 IsExtrajudicial = isExtrajudicial.Value;
@@ -120,9 +127,16 @@ namespace LegalManager.Domain.Entities
                 MedicalExpert = string.IsNullOrWhiteSpace(medicalExpert) ? null : medicalExpert.Trim();
 
             if (clearNextHearingDate)
+            {
                 NextHearingDate = null;
+                HearingReminderSentAt = null;
+            }
             else if (nextHearingDate.HasValue)
+            {
+                if (NextHearingDate != nextHearingDate.Value)
+                    HearingReminderSentAt = null;
                 NextHearingDate = nextHearingDate.Value;
+            }
 
             if (nextHearingTime != null)
                 NextHearingTime = string.IsNullOrWhiteSpace(nextHearingTime) ? null : nextHearingTime.Trim();
@@ -139,8 +153,27 @@ namespace LegalManager.Domain.Entities
             if (checklistJson != null)
                 ChecklistJson = checklistJson;
 
+            if (clearCriticalDeadlineDate)
+            {
+                CriticalDeadlineDate = null;
+                DeadlineReminderSentAt = null;
+            }
+            else if (criticalDeadlineDate.HasValue)
+            {
+                if (CriticalDeadlineDate != criticalDeadlineDate.Value)
+                    DeadlineReminderSentAt = null;
+                CriticalDeadlineDate = criticalDeadlineDate.Value;
+            }
+
+            if (criticalDeadlineLabel != null)
+                CriticalDeadlineLabel = string.IsNullOrWhiteSpace(criticalDeadlineLabel) ? null : criticalDeadlineLabel.Trim();
+
             LastUpdate = DateTime.UtcNow;
         }
+
+        public void MarkHearingReminderSent() => HearingReminderSentAt = DateTime.UtcNow;
+
+        public void MarkDeadlineReminderSent() => DeadlineReminderSentAt = DateTime.UtcNow;
 
         public void ChangeStatus(CaseStatus newStatus)
         {

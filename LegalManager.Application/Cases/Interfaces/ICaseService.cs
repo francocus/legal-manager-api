@@ -21,6 +21,8 @@ namespace LegalManager.Application.Cases.Interfaces
 
         Task<CaseResponse?> UpdateCantoriMetaAsync(Guid id, UpdateCaseCantoriMetaRequest request, CancellationToken cancellationToken = default);
 
+        Task<bool> SendCaseReminderEmailAsync(Guid id, string kind, CancellationToken cancellationToken = default);
+
         Task<CaseResponse?> ChangeStatusAsync(Guid id, ChangeStatusRequest request, CancellationToken cancellationToken = default);
 
         Task<CaseResponse?> AddLawyerAsync(Guid id, AddLawyerRequest request, CancellationToken cancellationToken = default);

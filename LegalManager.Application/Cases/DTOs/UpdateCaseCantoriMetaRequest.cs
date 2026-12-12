@@ -10,5 +10,8 @@ namespace LegalManager.Application.Cases.DTOs
         string? NextHearingLocation = null,
         string? NextHearingNotes = null,
         string? TimelineJson = null,
-        string? ChecklistJson = null);
+        string? ChecklistJson = null,
+        DateOnly? CriticalDeadlineDate = null,
+        bool ClearCriticalDeadlineDate = false,
+        string? CriticalDeadlineLabel = null);
 }

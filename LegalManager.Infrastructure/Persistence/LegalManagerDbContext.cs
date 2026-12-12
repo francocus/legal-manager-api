@@ -56,12 +56,14 @@ namespace LegalManager.Infrastructure.Persistence
             modelBuilder.Entity<Case>().Property(c => c.NextHearingTime).HasMaxLength(16);
             modelBuilder.Entity<Case>().Property(c => c.NextHearingLocation).HasMaxLength(250);
             modelBuilder.Entity<Case>().Property(c => c.NextHearingNotes).HasMaxLength(FieldLengths.LongText);
+            modelBuilder.Entity<Case>().Property(c => c.CriticalDeadlineLabel).HasMaxLength(250);
 
             modelBuilder.Entity<Appointment>().Property(a => a.Title).HasMaxLength(FieldLengths.Title);
             modelBuilder.Entity<Appointment>().Property(a => a.Reason).HasMaxLength(FieldLengths.Reason);
             modelBuilder.Entity<Appointment>().Property(a => a.Area).HasMaxLength(FieldLengths.Area);
             modelBuilder.Entity<Appointment>().Property(a => a.Location).HasMaxLength(FieldLengths.Location);
             modelBuilder.Entity<Appointment>().Property(a => a.Notes).HasMaxLength(FieldLengths.LongText);
+            modelBuilder.Entity<Appointment>().Property(a => a.MeetingUrl).HasMaxLength(500);
 
             modelBuilder.Entity<Document>().Property(d => d.FileName).HasMaxLength(FieldLengths.FileName);
             modelBuilder.Entity<Document>().Property(d => d.FilePath).HasMaxLength(FieldLengths.FilePath);
