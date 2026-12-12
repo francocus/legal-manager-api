@@ -41,9 +41,9 @@ namespace LegalManager.Infrastructure.Email
 
             await SendAsync(
                 to,
-                subject: "Confirmá tu email de Legal Manager",
+                subject: "Confirmá tu email de Cantori Abogados",
                 heading: "Confirmá tu email",
-                paragraph: "Se creó una cuenta con este email en Legal Manager. Confirmalo para poder iniciar sesión.",
+                paragraph: "Se creó una cuenta con este email en Cantori Abogados. Confirmalo para poder iniciar sesión.",
                 ctaLabel: "Confirmar email",
                 url: confirmationUrl,
                 validity: $"El enlace vence en {hours} horas.",
@@ -56,7 +56,7 @@ namespace LegalManager.Infrastructure.Email
 
             await SendAsync(
                 to,
-                subject: "Restablecé tu contraseña de Legal Manager",
+                subject: "Restablecé tu contraseña de Cantori Abogados",
                 heading: "Restablecé tu contraseña",
                 paragraph: "Se pidió un restablecimiento de contraseña para esta cuenta. Si fuiste vos, podés setear una nueva con el siguiente enlace.",
                 ctaLabel: "Restablecer contraseña",
@@ -77,7 +77,7 @@ namespace LegalManager.Infrastructure.Email
             }
 
             var message = new MimeMessage();
-            message.From.Add(new MailboxAddress("Legal Manager", options.From ?? "no-reply@legalmanager.tech"));
+            message.From.Add(new MailboxAddress("Cantori Abogados", options.From ?? "no-reply@cantoriabogados.com.ar"));
             message.To.Add(new MailboxAddress(to, to));
             message.Subject = subject;
             message.Body = new MultipartAlternative

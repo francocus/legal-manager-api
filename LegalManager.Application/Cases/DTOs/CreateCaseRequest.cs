@@ -15,5 +15,9 @@ namespace LegalManager.Application.Cases.DTOs
         [param: StringLength(FieldLengths.LongText)] string? Description,
         [param: StringLength(FieldLengths.LongText)] string? Notes,
         Guid ClientId,
-        Guid LawyerId);
+        Guid LawyerId,
+        bool IsExtrajudicial = false,
+        string? Cuij = null,
+        string? MedicalExpert = null,
+        string? ChecklistJson = null);
 }

@@ -31,6 +31,7 @@ namespace LegalManager.Domain.Entities
         public Guid? ReviewedByUserId { get; private set; }
         public DateOnly? ReviewedAt { get; private set; }
         public bool? Approved { get; private set; }
+        public bool VisibleToClient { get; private set; } = true;
         public bool IsPendingReview => GeneratedByAI && ReviewedAt == null;
 
         private Document()
@@ -71,6 +72,7 @@ namespace LegalManager.Domain.Entities
             UploadDate = DateOnly.FromDateTime(DateTime.Now);
             Active = true;
             GeneratedByAI = false;
+            VisibleToClient = true;
         }
 
         public static Document CreateAiSummary(Guid caseId, string fileName, string filePath, string content, Guid generatedByUserId)
@@ -96,8 +98,14 @@ namespace LegalManager.Domain.Entities
                 UploadedByUserId = generatedByUserId,
                 UploadDate = DateOnly.FromDateTime(DateTime.Now),
                 Active = true,
-                GeneratedByAI = true
+                GeneratedByAI = true,
+                VisibleToClient = true
             };
+        }
+
+        public void SetVisibility(bool visibleToClient)
+        {
+            VisibleToClient = visibleToClient;
         }
 
         public void Approve(Guid reviewedByUserId)

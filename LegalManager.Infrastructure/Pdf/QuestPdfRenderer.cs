@@ -96,7 +96,7 @@ namespace LegalManager.Infrastructure.Pdf
                         });
                     });
 
-                    page.Footer().AlignCenter().Text($"Emitido el {data.GeneratedAt} por Legal Manager.").FontSize(8).FontColor(FooterColor);
+                    page.Footer().AlignCenter().Text($"Emitido el {data.GeneratedAt} por Cantori Abogados · Matrícula LIV040.").FontSize(8).FontColor(FooterColor);
                 });
             }).GeneratePdf();
         }
@@ -105,7 +105,7 @@ namespace LegalManager.Infrastructure.Pdf
         {
             page.Header().Row(row =>
             {
-                row.RelativeItem().Text("Legal Manager").FontSize(14).Bold().FontColor(AccentColor);
+                row.RelativeItem().Text("Cantori Abogados").FontSize(14).Bold().FontColor(AccentColor);
                 row.RelativeItem().AlignRight().Text(documentKind).FontSize(10);
             });
         }

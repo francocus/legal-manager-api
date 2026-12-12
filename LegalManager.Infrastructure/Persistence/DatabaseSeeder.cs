@@ -21,12 +21,13 @@ namespace LegalManager.Infrastructure.Persistence
             // Verificamos si los usuarios de la seed de prueba ya existen en la base de datos
             var hasDemoLawyer = await context.Set<Lawyer>().AnyAsync(l => l.Email == "abogado@legalmanager.local");
             var hasDemoClient = await context.Set<Client>().AnyAsync(c => c.Email == "cliente@legalmanager.local");
+            var hasCantoriDemo = await context.Set<Lawyer>().AnyAsync(l => l.Email == "pablo@estudiocantori.com.ar" && l.BarNumber == "LIV040");
 
             // Si falta alguno de los roles de prueba (como ocurre al desplegar sobre una base con datos viejos),
             // o si se solicitó explícitamente, forzamos el reseteo limpio completo.
-            if (!hasDemoLawyer || !hasDemoClient)
+            if (!hasDemoLawyer || !hasDemoClient || !hasCantoriDemo)
             {
-                logger.LogInformation("No se detectaron los usuarios de la seed de prueba ('abogado@legalmanager.local' o 'cliente@legalmanager.local'). Forzando reinicialización limpia...");
+                logger.LogInformation("No se detectaron los usuarios de la seed de prueba o demo Cantori. Forzando reinicialización limpia...");
                 forceReset = true;
             }
             else if (!forceReset)
@@ -234,7 +235,219 @@ namespace LegalManager.Infrastructure.Persistence
 
             await context.SaveChangesAsync();
 
-            logger.LogInformation("Seed de datos ficticios completado exitosamente: 3 usuarios, 3 expedientes, 5 documentos y 4 turnos creados.");
+            // 5. Seed Demo Estudio Jurídico Pablo Cantori
+            var pabloAdmin = new Admin(
+                "Pablo",
+                "Cantori (Titular)",
+                "31456780",
+                "admin.cantori@estudiocantori.com.ar",
+                passwordHasher.Hash("Pablo123!"));
+            pabloAdmin.ConfirmEmail();
+            context.Set<Admin>().Add(pabloAdmin);
+
+            var pabloLawyer = new Lawyer(
+                "Pablo",
+                "Cantori",
+                "31456789",
+                "pablo@estudiocantori.com.ar",
+                passwordHasher.Hash("Pablo123!"),
+                "LIV040",
+                "5493471594060",
+                ["Laboral", "ART y Accidentes de Trabajo", "Accidentes de Tránsito", "Sucesiones", "Empresas"],
+                "{\"days\":[1,2,3,4,5],\"slots\":[\"09:00\",\"10:00\",\"11:00\",\"12:00\",\"13:00\",\"14:00\",\"15:00\",\"16:00\",\"17:00\"]}");
+            pabloLawyer.ConfirmEmail();
+            context.Set<Lawyer>().Add(pabloLawyer);
+
+            var joaquinLawyer = new Lawyer(
+                "Joaquín",
+                "Méndez",
+                "34222111",
+                "joaquin@estudiocantori.com.ar",
+                passwordHasher.Hash("Joaquin123!"),
+                "T° 52 F° 104",
+                "5493415552200",
+                ["Civil", "Consumidor"],
+                "{\"days\":[1,3,5],\"slots\":[\"09:00\",\"10:00\",\"11:00\",\"12:00\"]}");
+            joaquinLawyer.ConfirmEmail();
+            context.Set<Lawyer>().Add(joaquinLawyer);
+
+            var gonzaloLawyer = new Lawyer(
+                "Gonzalo",
+                "Pereyra",
+                "33888777",
+                "gonzalo@estudiocantori.com.ar",
+                passwordHasher.Hash("Gonzalo123!"),
+                "T° 51 F° 88",
+                "5493415553300",
+                ["Civil", "Contractual", "Societario"],
+                "{\"days\":[2,4],\"slots\":[\"10:00\",\"11:30\",\"14:00\",\"15:30\"]}");
+            gonzaloLawyer.ConfirmEmail();
+            context.Set<Lawyer>().Add(gonzaloLawyer);
+
+            var lauraClient = new Client(
+                "Laura",
+                "Gómez",
+                "29555444",
+                "laura.gomez@gmail.com",
+                passwordHasher.Hash("Laura123!"),
+                "5493415552481",
+                "Bv. Oroño 845, Piso 3, Rosario");
+            lauraClient.ConfirmEmail();
+            context.Set<Client>().Add(lauraClient);
+
+            var carlosClient = new Client(
+                "Carlos",
+                "Ramírez",
+                "27111222",
+                "carlos.ramirez@gmail.com",
+                passwordHasher.Hash("Carlos123!"),
+                "5493415558910",
+                "Av. Pellegrini 1420, Rosario");
+            carlosClient.ConfirmEmail();
+            context.Set<Client>().Add(carlosClient);
+
+            await context.SaveChangesAsync();
+
+            var cantoriCase1 = new Case(
+                "EXP-2026-C01",
+                "Amparo de Salud — Cobertura medicación",
+                "Civil, Consumidor",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-15)),
+                "Acción de amparo con medida cautelar por cobertura integral de medicación.",
+                "Caso compartido en firma conjunta con Joaquín Méndez.",
+                carlosClient.Id,
+                pabloLawyer,
+                pabloAdmin.Id);
+            cantoriCase1.AddLawyer(joaquinLawyer);
+            cantoriCase1.UpdateCantoriMeta(
+                isExtrajudicial: false,
+                cuij: "21-02948172-4",
+                nextHearingDate: DateOnly.FromDateTime(DateTime.Now.AddDays(5)),
+                nextHearingTime: "10:30",
+                nextHearingLocation: "Juzgado Federal N° 2 — Rosario",
+                nextHearingNotes: "Control de cumplimiento de medida cautelar.",
+                timelineJson: "[{\"id\":\"tl-102\",\"date\":\"" + DateTime.Now.AddDays(-5).ToString("yyyy-MM-dd") + "\",\"text\":\"Medida cautelar concedida. Oficio diligenciado a la obra social.\",\"author\":\"Joaquín Méndez\",\"clientVisible\":true},{\"id\":\"tl-103\",\"date\":\"" + DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd") + "\",\"text\":\"Nota interna: coordinar con Joaquín seguimiento telefónico.\",\"author\":\"Pablo Cantori\",\"clientVisible\":false}]");
+            context.Cases.Add(cantoriCase1);
+
+            var cantoriCase2 = new Case(
+                "EXT-2026-003",
+                "Accidente de Tránsito — Reclamo aseguradora",
+                "Civil",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-6)),
+                "Reclamo extrajudicial por choque en Av. Pellegrini y Balcarce.",
+                "Falta recibir presupuesto final del taller para cerrar acuerdo.",
+                lauraClient.Id,
+                pabloLawyer,
+                pabloAdmin.Id);
+            cantoriCase2.ChangeStatus(CaseStatus.Pendiente);
+            cantoriCase2.UpdateCantoriMeta(
+                isExtrajudicial: true,
+                timelineJson: "[{\"id\":\"tl-301\",\"date\":\"" + DateTime.Now.AddDays(-4).ToString("yyyy-MM-dd") + "\",\"text\":\"Reclamo extrajudicial ingresado ante la compañía aseguradora.\",\"author\":\"Pablo Cantori\",\"clientVisible\":true}]",
+                checklistJson: "{\"templateKey\":\"transito\",\"items\":[{\"id\":\"c-1\",\"label\":\"DNI (anverso y reverso)\",\"checked\":true},{\"id\":\"c-2\",\"label\":\"Licencia de conducir vigente\",\"checked\":true},{\"id\":\"c-3\",\"label\":\"Denuncia administrativa en tu seguro\",\"checked\":true},{\"id\":\"c-4\",\"label\":\"Presupuesto de reparación del vehículo\",\"checked\":false}]}");
+            context.Cases.Add(cantoriCase2);
+
+            var cantoriCase3 = new Case(
+                "EXP-2026-C04",
+                "Accidente In Itinere c/ Prevención ART",
+                "Laboral, Seguridad Social",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-18)),
+                "Determinación de incapacidad laboral ante Comisión Médica.",
+                "Coordinado con el Dr. Ricardo Martínez (médico legista).",
+                carlosClient.Id,
+                pabloLawyer,
+                pabloAdmin.Id);
+            cantoriCase3.AddLawyer(joaquinLawyer);
+            cantoriCase3.UpdateCantoriMeta(
+                isExtrajudicial: false,
+                cuij: "21-05519033-8",
+                medicalExpert: "Dr. Ricardo Martínez (Médico Legista — Junta Médica)",
+                nextHearingDate: DateOnly.FromDateTime(DateTime.Now.AddDays(1)),
+                nextHearingTime: "11:00",
+                nextHearingLocation: "Comisión Médica N° 7 — Bv. Oroño 1200, Rosario",
+                nextHearingNotes: "Asistir con DNI original y estudios médicos impresos.");
+            context.Cases.Add(cantoriCase3);
+
+            var cantoriCase4 = new Case(
+                "EXP-2026-C05",
+                "Sucesión — Gómez, Alberto",
+                "Familia, Civil",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-30)),
+                "Sucesión ab intestato con dos bienes registrables.",
+                "Próxima audiencia de testigos confirmada.",
+                lauraClient.Id,
+                pabloLawyer,
+                pabloAdmin.Id);
+            cantoriCase4.UpdateCantoriMeta(
+                isExtrajudicial: false,
+                cuij: "21-01839201-7",
+                nextHearingDate: DateOnly.FromDateTime(DateTime.Now.AddDays(9)),
+                nextHearingTime: "09:30",
+                nextHearingLocation: "Tribunales Provinciales — Balcarce 1651, Puerta Principal",
+                nextHearingNotes: "Declaración de testigos y ratificación de herederos. Llevar DNI.",
+                timelineJson: "[{\"id\":\"tl-503\",\"date\":\"" + DateTime.Now.AddDays(-2).ToString("yyyy-MM-dd") + "\",\"text\":\"Oficio respondido. Fijada audiencia de testigos para la próxima semana.\",\"author\":\"Pablo Cantori\",\"clientVisible\":true},{\"id\":\"tl-502\",\"date\":\"" + DateTime.Now.AddDays(-10).ToString("yyyy-MM-dd") + "\",\"text\":\"Prueba informativa diligenciada al Registro de la Propiedad.\",\"author\":\"Pablo Cantori\",\"clientVisible\":true}]");
+            context.Cases.Add(cantoriCase4);
+
+            var cantoriCase5 = new Case(
+                "EXP-2026-C02",
+                "Prescripción Adquisitiva — Cañada de Gómez",
+                "Civil, Contractual",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-25)),
+                "Juicio de usucapión veinteañal de inmueble urbano.",
+                "Trabajado en firma conjunta con Gonzalo Pereyra.",
+                carlosClient.Id,
+                pabloLawyer,
+                pabloAdmin.Id);
+            cantoriCase5.AddLawyer(gonzaloLawyer);
+            cantoriCase5.UpdateCantoriMeta(isExtrajudicial: false, cuij: "21-04118290-1");
+            context.Cases.Add(cantoriCase5);
+
+            await context.SaveChangesAsync();
+
+            var cPath1 = await fileStorage.SaveAsync(cantoriCase1.Id, "Resolucion_Medida_Cautelar.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
+            context.Documents.Add(new Document(cantoriCase1.Id, "Resolucion_Medida_Cautelar.pdf", cPath1, "application/pdf", samplePdfBytes.Length, DocumentType.Expediente, pabloLawyer.Id));
+
+            var cPath2 = await fileStorage.SaveAsync(cantoriCase1.Id, "Estrategia_Interna_Amparo.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
+            var cDocInternal = new Document(cantoriCase1.Id, "Estrategia_Interna_Amparo.pdf", cPath2, "application/pdf", samplePdfBytes.Length, DocumentType.Escrito, pabloLawyer.Id);
+            cDocInternal.SetVisibility(false);
+            context.Documents.Add(cDocInternal);
+
+            var cPath3 = await fileStorage.SaveAsync(cantoriCase4.Id, "Poder_General_Interno.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
+            var cDocSucesionInternal = new Document(cantoriCase4.Id, "Poder_General_Interno.pdf", cPath3, "application/pdf", samplePdfBytes.Length, DocumentType.Contrato, pabloLawyer.Id);
+            cDocSucesionInternal.SetVisibility(false);
+            context.Documents.Add(cDocSucesionInternal);
+
+            var cApp1 = new Appointment(
+                "Audiencia presencial — Junta Médica",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(1)),
+                new TimeOnly(11, 0),
+                new TimeOnly(12, 0),
+                "Junta Médica ART (llevar DNI y estudios)",
+                "Laboral",
+                "Comisión Médica N° 7 — Bv. Oroño 1200",
+                "Asiste el Dr. Ricardo Martínez.",
+                carlosClient.Id,
+                pabloLawyer.Id,
+                cantoriCase3.Id);
+            cApp1.Confirm();
+            context.Appointments.Add(cApp1);
+
+            var cApp2 = new Appointment(
+                "Solicitud de turno",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(2)),
+                new TimeOnly(15, 0),
+                new TimeOnly(15, 30),
+                "Traer presupuesto del taller por choque",
+                "Civil",
+                "Cantori Abogados · Zona Rosario (Presencial o a distancia)",
+                "",
+                lauraClient.Id,
+                pabloLawyer.Id,
+                cantoriCase2.Id);
+            context.Appointments.Add(cApp2);
+
+            await context.SaveChangesAsync();
+
+            logger.LogInformation("Seed de datos ficticios + Demo Estudio Cantori completado exitosamente.");
         }
     }
 }

@@ -41,6 +41,14 @@ namespace LegalManager.Application.Cases.Services
                 throw new ForbiddenException("Un abogado solo puede crear expedientes a su propio nombre.");
 
             var caseItem = new Case(request.CaseNumber, request.Title, request.Area, request.StartDate, request.Description, request.Notes, request.ClientId, (Lawyer)initialLawyer, currentUser.Id);
+            if (request.IsExtrajudicial || !string.IsNullOrWhiteSpace(request.Cuij) || !string.IsNullOrWhiteSpace(request.MedicalExpert) || !string.IsNullOrWhiteSpace(request.ChecklistJson))
+            {
+                caseItem.UpdateCantoriMeta(
+                    isExtrajudicial: request.IsExtrajudicial,
+                    cuij: request.Cuij,
+                    medicalExpert: request.MedicalExpert,
+                    checklistJson: request.ChecklistJson);
+            }
             casesRepository.Add(caseItem);
             await casesRepository.SaveAsync(cancellationToken);
             return CaseResponse.Desde(caseItem);
@@ -104,6 +112,35 @@ namespace LegalManager.Application.Cases.Services
             EnsureCanManage(caseItem);
 
             caseItem.UpdateDetails(request.Title, request.Area, request.Description, request.Notes);
+            if (request.IsExtrajudicial.HasValue || request.Cuij != null || request.MedicalExpert != null)
+            {
+                caseItem.UpdateCantoriMeta(
+                    isExtrajudicial: request.IsExtrajudicial,
+                    cuij: request.Cuij,
+                    medicalExpert: request.MedicalExpert);
+            }
+            await casesRepository.SaveAsync(cancellationToken);
+            return CaseResponse.Desde(caseItem);
+        }
+
+        public async Task<CaseResponse?> UpdateCantoriMetaAsync(Guid id, UpdateCaseCantoriMetaRequest request, CancellationToken cancellationToken = default)
+        {
+            var caseItem = await casesRepository.GetByIdAsync(id, cancellationToken);
+            if (caseItem == null) return null;
+
+            EnsureCanManage(caseItem);
+
+            caseItem.UpdateCantoriMeta(
+                isExtrajudicial: request.IsExtrajudicial,
+                cuij: request.Cuij,
+                medicalExpert: request.MedicalExpert,
+                nextHearingDate: request.NextHearingDate,
+                clearNextHearingDate: request.ClearNextHearingDate,
+                nextHearingTime: request.NextHearingTime,
+                nextHearingLocation: request.NextHearingLocation,
+                nextHearingNotes: request.NextHearingNotes,
+                timelineJson: request.TimelineJson,
+                checklistJson: request.ChecklistJson);
             await casesRepository.SaveAsync(cancellationToken);
             return CaseResponse.Desde(caseItem);
         }

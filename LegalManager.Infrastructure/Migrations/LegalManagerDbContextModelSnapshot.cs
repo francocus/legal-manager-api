@@ -124,6 +124,9 @@ namespace LegalManager.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("ChecklistJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uniqueidentifier");
 
@@ -133,6 +136,10 @@ namespace LegalManager.Infrastructure.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Cuij")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTime?>("DeactivatedAt")
                         .HasColumnType("datetime2");
 
@@ -140,8 +147,30 @@ namespace LegalManager.Infrastructure.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
+                    b.Property<bool>("IsExtrajudicial")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime>("LastUpdate")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("MedicalExpert")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateOnly?>("NextHearingDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("NextHearingLocation")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("NextHearingNotes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("NextHearingTime")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(4000)
@@ -152,6 +181,9 @@ namespace LegalManager.Infrastructure.Migrations
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
+
+                    b.Property<string>("TimelineJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -220,6 +252,9 @@ namespace LegalManager.Infrastructure.Migrations
 
                     b.Property<Guid>("UploadedByUserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("VisibleToClient")
+                        .HasColumnType("bit");
 
                     b.HasKey("Id");
 

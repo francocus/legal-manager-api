@@ -23,6 +23,8 @@ namespace LegalManager.Application.Documents.Interfaces
 
         Task<(Stream Stream, string ContentType, string FileName)?> DownloadAsync(Guid id, CancellationToken cancellationToken = default);
 
+        Task<DocumentResponse?> SetVisibilityAsync(Guid id, bool visibleToClient, CancellationToken cancellationToken = default);
+
         Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
     }
 }

@@ -11,5 +11,8 @@ namespace LegalManager.Application.Cases.DTOs
         [param: StringLength(FieldLengths.Title)] string Title,
         [param: StringLength(FieldLengths.Area), LegalArea] string Area,
         [param: StringLength(FieldLengths.LongText)] string? Description,
-        [param: StringLength(FieldLengths.LongText)] string? Notes);
+        [param: StringLength(FieldLengths.LongText)] string? Notes,
+        bool? IsExtrajudicial = null,
+        string? Cuij = null,
+        string? MedicalExpert = null);
 }

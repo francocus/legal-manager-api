@@ -230,6 +230,18 @@ namespace LegalManager.Application.Documents.Services
             return DocumentResponse.Desde(document);
         }
 
+        public async Task<DocumentResponse?> SetVisibilityAsync(Guid id, bool visibleToClient, CancellationToken cancellationToken = default)
+        {
+            var document = await documentsRepository.GetByIdAsync(id, cancellationToken);
+            if (document == null) return null;
+
+            await EnsureDocumentWriteAsync(document, cancellationToken);
+
+            document.SetVisibility(visibleToClient);
+            await documentsRepository.SaveAsync(cancellationToken);
+            return DocumentResponse.Desde(document);
+        }
+
         public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
         {
             var document = await documentsRepository.GetByIdAsync(id, cancellationToken);
@@ -286,7 +298,7 @@ namespace LegalManager.Application.Documents.Services
         }
 
         private bool IsHiddenFromClient(Document document)
-            => currentUser.IsClient && document.IsPendingReview;
+            => currentUser.IsClient && (document.IsPendingReview || !document.VisibleToClient);
 
         private async Task EnsureDocumentWriteAsync(Document document, CancellationToken cancellationToken = default)
         {

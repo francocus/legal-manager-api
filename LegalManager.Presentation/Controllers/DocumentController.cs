@@ -118,6 +118,15 @@ namespace LegalManager.Presentation.Controllers
         }
 
         [Authorize(Policy = Policies.AdminOrLawyer)]
+        [HttpPatch("{id}/visibility")]
+        public async Task<ActionResult<DocumentResponse>> UpdateVisibility([FromRoute] Guid id, [FromBody] UpdateDocumentVisibilityRequest request, CancellationToken cancellationToken)
+        {
+            var document = await documentService.SetVisibilityAsync(id, request.VisibleToClient, cancellationToken);
+            if (document == null) return NotFound($"No existe un documento con el id {id}.");
+            return Ok(document);
+        }
+
+        [Authorize(Policy = Policies.AdminOrLawyer)]
         [HttpDelete("{id}")]
         public async Task<ActionResult> Delete([FromRoute] Guid id, CancellationToken cancellationToken)
         {

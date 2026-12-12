@@ -22,6 +22,16 @@ namespace LegalManager.Domain.Entities
         public bool Active { get; private set; }
         public DateTime? DeactivatedAt { get; private set; }
 
+        public bool IsExtrajudicial { get; private set; }
+        public string? Cuij { get; private set; }
+        public string? MedicalExpert { get; private set; }
+        public DateOnly? NextHearingDate { get; private set; }
+        public string? NextHearingTime { get; private set; }
+        public string? NextHearingLocation { get; private set; }
+        public string? NextHearingNotes { get; private set; }
+        public string? TimelineJson { get; private set; }
+        public string? ChecklistJson { get; private set; }
+
         private Case()
         {
             CaseNumber = string.Empty;
@@ -85,6 +95,50 @@ namespace LegalManager.Domain.Entities
 
         public void TouchLastUpdate()
         {
+            LastUpdate = DateTime.UtcNow;
+        }
+
+        public void UpdateCantoriMeta(
+            bool? isExtrajudicial = null,
+            string? cuij = null,
+            string? medicalExpert = null,
+            DateOnly? nextHearingDate = null,
+            bool clearNextHearingDate = false,
+            string? nextHearingTime = null,
+            string? nextHearingLocation = null,
+            string? nextHearingNotes = null,
+            string? timelineJson = null,
+            string? checklistJson = null)
+        {
+            if (isExtrajudicial.HasValue)
+                IsExtrajudicial = isExtrajudicial.Value;
+
+            if (cuij != null)
+                Cuij = IsExtrajudicial ? null : (string.IsNullOrWhiteSpace(cuij) ? null : cuij.Trim());
+
+            if (medicalExpert != null)
+                MedicalExpert = string.IsNullOrWhiteSpace(medicalExpert) ? null : medicalExpert.Trim();
+
+            if (clearNextHearingDate)
+                NextHearingDate = null;
+            else if (nextHearingDate.HasValue)
+                NextHearingDate = nextHearingDate.Value;
+
+            if (nextHearingTime != null)
+                NextHearingTime = string.IsNullOrWhiteSpace(nextHearingTime) ? null : nextHearingTime.Trim();
+
+            if (nextHearingLocation != null)
+                NextHearingLocation = string.IsNullOrWhiteSpace(nextHearingLocation) ? null : nextHearingLocation.Trim();
+
+            if (nextHearingNotes != null)
+                NextHearingNotes = string.IsNullOrWhiteSpace(nextHearingNotes) ? null : nextHearingNotes.Trim();
+
+            if (timelineJson != null)
+                TimelineJson = timelineJson;
+
+            if (checklistJson != null)
+                ChecklistJson = checklistJson;
+
             LastUpdate = DateTime.UtcNow;
         }
 

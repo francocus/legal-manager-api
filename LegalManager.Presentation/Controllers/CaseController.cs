@@ -70,6 +70,20 @@ namespace LegalManager.Presentation.Controllers
         }
 
         [Authorize(Policy = Policies.AdminOrLawyer)]
+        [HttpPatch("{id}/cantori-meta")]
+        public async Task<ActionResult<CaseResponse>> UpdateCantoriMeta([FromRoute] Guid id, [FromBody] UpdateCaseCantoriMetaRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var caseItem = await caseService.UpdateCantoriMetaAsync(id, request, cancellationToken);
+                if (caseItem == null) return NotFound($"No existe un elemento con el id {id}.");
+                return Ok(caseItem);
+            }
+            catch (ArgumentException ex) { return BadRequest(ex.Message); }
+            catch (InvalidOperationException ex) { return Conflict(ex.Message); }
+        }
+
+        [Authorize(Policy = Policies.AdminOrLawyer)]
         [HttpPatch("{id}/status")]
         public async Task<ActionResult<CaseResponse>> ChangeStatus([FromRoute] Guid id, [FromBody] ChangeStatusRequest request, CancellationToken cancellationToken)
         {
