@@ -18,6 +18,9 @@ namespace LegalManager.Infrastructure.Persistence
             var fileStorage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
             var logger = scope.ServiceProvider.GetRequiredService<ILogger<LegalManagerDbContext>>();
 
+            // Aplicamos migraciones pendientes para que una base nueva (ej. demo Azure SQL) quede lista al iniciar
+            await context.Database.MigrateAsync();
+
             // Verificamos si los usuarios de la seed de prueba ya existen en la base de datos
             var hasDemoLawyer = await context.Set<Lawyer>().AnyAsync(l => l.Email == "abogado@legalmanager.local");
             var hasDemoClient = await context.Set<Client>().AnyAsync(c => c.Email == "cliente@legalmanager.local");
