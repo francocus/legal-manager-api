@@ -1,29 +1,35 @@
-# LegalManager — Sistema de Gestión Integral para Estudios Jurídicos
+# LegalManager — API REST (.NET 10)
 
-> **Trabajo Práctico Integrador**  
+> **Trabajo Integrador Final (TIF)**  
+> **Institución:** Universidad Tecnológica Nacional — Facultad Regional Rosario (UTN FRR)  
 > **Carrera:** Tecnicatura Universitaria en Programación (TUP)  
-> **Cátedra:** Programación IV  
+> **Año Académico:** 2026  
+>
 > **Equipo de Desarrollo:**  
-> - Agustín Angelini  
-> - Franco Cuscianna  
-> - Thiago Cuscianna  
+> - **Agustín Angelini**  
+> - **Franco Cuscianna**  
+> - **Thiago Cuscianna**  
+>
+> **Tutor del Proyecto:**  
+> - **Matías Kraier**  
 >
 > 🌐 **Despliegue en la Nube (Microsoft Azure):**  
 > - **API REST (Punto de acceso público):** [https://legalmanager-api-f4gqhqfsejdshrcm.chilecentral-01.azurewebsites.net](https://legalmanager-api-f4gqhqfsejdshrcm.chilecentral-01.azurewebsites.net)  
 > - **Cliente Web (Frontend SPA):** [https://www.legalmanager.tech](https://www.legalmanager.tech)  
+> - **Repositorio del Frontend:** [francocus/legal-manager-client](https://github.com/francocus/legal-manager-client)
 
 ---
 
 ## 1. Descripción y Función Principal
 
-**LegalManager** es una solución de software compuesta por una API REST y una aplicación cliente web, concebida para la gestión operativa y administrativa integral de un estudio jurídico. Centraliza y digitaliza los procesos centrales del ejercicio profesional del derecho:
+**LegalManager** es una solución de software compuesta por una API REST y una aplicación cliente web, concebida para la gestión operativa y administrativa integral de estudios jurídicos. A diferencia de los sistemas genéricos orientados únicamente al abogado, **LegalManager** incorpora un portal directo para que cada **cliente** consulte en tiempo real el estado de sus expedientes, descargue constancias o resúmenes aprobados y coordine turnos sin fricciones.
 
-1. **Gestión de Expedientes (Causas Legales):** Registro y seguimiento de casos judiciales y extrajudiciales, vinculación obligatoria entre clientes y abogados responsables, trazabilidad de actuaciones y control de ciclo de vida (Activo, Pendiente, Cerrado).
-2. **Agenda y Turnos Profesionales:** Coordinación interactiva de citas con validación de disponibilidad horaria en tiempo real, detección de solapamientos a nivel de base de datos y cálculo de estados efectivos (`Finalizado`).
+1. **Gestión de Expedientes (Causas Legales):** Registro y seguimiento de causas con soporte multi-área y multi-abogado, trazabilidad de actuaciones, validación temporal (`LastUpdate` ≥ `StartDate`) y control de ciclo de vida (`Activo`, `Pendiente`, `Cerrado`).
+2. **Agenda y Turnos Profesionales:** Coordinación interactiva de citas (con expediente asociado o de primera consulta) con validación de disponibilidad horaria en tiempo real, detección de solapamientos a nivel de base de datos y cálculo automático del estado efectivo (`Finalizado`).
 3. **Gestión Documental y Resúmenes con Inteligencia Artificial:** 
-   - Subida y almacenamiento seguro de archivos PDF vinculados a cada causa (en Azure Blob Storage o en el sistema de archivos del servidor).
+   - Subida y almacenamiento seguro de archivos PDF vinculados a cada causa (en Azure Blob Storage o en el sistema de archivos local).
    - Generación de constancias oficiales formateadas profesionalmente con **QuestPDF**.
-   - Redacción asistida de resúmenes de causas mediante **modelos de lenguaje (LLM)** a través de una arquitectura asincrónica y resiliente con **Polly**, bajo un esquema de confirmación previa (*confirm-first*).
+   - Redacción asistida de resúmenes ejecutivos mediante **modelos de lenguaje (LLM)** a través de una arquitectura asincrónica y resiliente con **Polly**, bajo flujo de revisión y aprobación previa antes de su exposición al cliente.
 
 ---
 
@@ -32,14 +38,15 @@
 ### Roles de Usuario y Matriz de Permisos
 El sistema implementa autenticación basada en **JSON Web Tokens (JWT)** con autorización por roles:
 
-- **Administrador (Admin):** Propietario o director del estudio. Gestiona usuarios, asigna roles, audita expedientes y administra la configuración global.
-- **Abogado (Lawyer):** Profesional a cargo de causas. Puede gestionar sus expedientes asignados, adjuntar y consultar documentos, coordinar su agenda y generar resúmenes con IA.
-- **Cliente (Client):** Usuario final que consulta el avance de sus causas, descarga documentación pública y solicita turnos de atención.
+- **Administrador (Admin):** Propietario o director del estudio. Gestiona usuarios, asigna roles, audita todos los expedientes y administra la papelera global y el reseteo de demo.
+- **Abogado (Lawyer):** Profesional a cargo de causas. Gestiona sus expedientes asignados, adjunta y aprueba documentos, coordina su agenda, configura sus días/horarios y genera resúmenes con IA.
+- **Cliente (Client):** Usuario final que consulta el avance de sus causas propias, descarga documentación aprobada/pública y solicita o cancela sus turnos de atención.
 
 | Funcionalidad / Módulo | Administrador | Abogado | Cliente |
 |---|:---:|:---:|:---:|
 | **Administración de Usuarios y Roles** | ✅ Sí | ❌ No | ❌ No |
-| **Autorregistro inicial** | ❌ No | ❌ No | ✅ Sí (público) |
+| **Autorregistro inicial (contacto opcional)** | ❌ No | ❌ No | ✅ Sí (público) |
+| **Edición controlada de perfil propio** | ✅ Sí | ✅ Sí (teléfono, especialidades) | ✅ Sí (teléfono, dirección) |
 | **Creación de Expedientes** | ✅ Sí | ✅ Sí | ❌ No |
 | **Gestión de Abogados en Causa** | ✅ Sí | ✅ Sí (asignados) | ❌ No |
 | **Cambio de Estado de Causa** | ✅ Sí | ✅ Sí (asignados) | ❌ No |
@@ -52,11 +59,12 @@ El sistema implementa autenticación basada en **JSON Web Tokens (JWT)** con aut
 | **Papelera de Reciclaje y Restauración** | ✅ Sí (Total) | ✅ Sí (sus expedientes y turnos) | ❌ No |
 
 ### Reglas de Negocio
-- **Baja Lógica Universal y Papelera:** Ninguna entidad se elimina de forma física en base de datos; todas implementan la propiedad `Active = false` para auditoría y consistencia histórica. Tanto los administradores como los abogados (para sus expedientes y turnos asignados) disponen del módulo de Papelera de Reciclaje (`TrashController`) para auditar con fecha y hora exacta (`datetime2`) y restaurar registros dados de baja.
+- **Baja Lógica Universal y Papelera:** Ninguna entidad se elimina de forma física en base de datos; todas implementan la propiedad `Active = false` para auditoría y consistencia histórica. Tanto administradores como abogados (para sus expedientes y turnos asignados) disponen del módulo de Papelera de Reciclaje (`TrashController`) para auditar con fecha y hora exacta (`datetime2`) y restaurar registros dados de baja.
 - **Unicidad de Identificadores:** El DNI (con normalización de formato argentino), Email y Número de Expediente son estrictamente únicos.
-- **Integridad de Expedientes:** Toda causa debe contar con un cliente titular y al menos un abogado responsable. No es posible desvincular al último abogado.
-- **Congelamiento de Casos Cerrados y Consulta Asistida por IA:** Un expediente en estado Cerrado no admite modificaciones, reaperturas ni la adición de nuevos documentos adjuntos. Admite la generación y consulta de resúmenes asistidos con Inteligencia Artificial con fines de lectura, análisis y archivo histórico.
-- **Agenda y Disponibilidad Flexible:** Los abogados pueden configurar de manera autónoma los días de la semana y las franjas horarias personalizadas en las que atienden clientes (`PATCH /api/user/lawyer/{id}/schedule`). La API calcula la disponibilidad en tiempo real cruzando la agenda configurada con los turnos ya otorgados. Protección a doble nivel contra doble reserva: validación lógica en memoria y constraint única filtrada en base de datos (`UX_Appointments_Lawyer_Slot`).
+- **Catálogo Cerrado de Especialidades / Áreas Legales:** Tanto los perfiles de abogados como los expedientes operan sobre un catálogo cerrado (`Civil`, `Comercial`, `Penal`, `Laboral`, `Familia`) con soporte **multi-especialidad**, garantizando consistencia en búsquedas y asignaciones.
+- **Integridad de Expedientes:** Toda causa debe contar con un cliente titular, al menos un abogado responsable (no es posible desvincular al último abogado) y una fecha de última actualización (`LastUpdate`) igual o posterior a su fecha de inicio (`StartDate`).
+- **Congelamiento y Retención de Casos Cerrados:** Un expediente en estado `Cerrado` no admite modificaciones, reaperturas ni la adición de nuevos documentos adjuntos. Conserva la generación y consulta de resúmenes asistidos con Inteligencia Artificial con fines de lectura, análisis y archivo histórico.
+- **Agenda y Disponibilidad Flexible:** Los abogados configuran de manera autónoma los días de la semana y las franjas horarias personalizadas en las que atienden clientes (`PATCH /api/user/lawyer/{id}/schedule`). La API calcula la disponibilidad en tiempo real cruzando la agenda configurada con los turnos ya otorgados, aplicando doble protección contra doble reserva (validación lógica y constraint única filtrada `UX_Appointments_Lawyer_Slot`).
 - **Seguridad en Cuentas:** Tokens de confirmación de email (24 h) y recuperación de contraseña (1 h) protegidos mediante hash SHA-256 de un solo uso. Revocación inmediata en `OnTokenValidated` para usuarios inactivos o no confirmados.
 
 ---
@@ -92,8 +100,8 @@ El sistema está construido en 4 proyectos desacoplados con flujo unidireccional
 └───────────────────────────┘ └──────────────────────────┘
 ```
 
-- **`LegalManager.Domain`:** Núcleo sin dependencias de frameworks externos. Contiene las entidades con lógica de negocio encapsulada (`Entities/`), tipos enumerados (`Enums/`), objetos de valor y reglas de validación como `FieldLengths` y `DniFormat` (`ValueObjects/`), excepciones de dominio (`Exceptions/`) e interfaces de abstracción (`Interfaces/`).
-- **`LegalManager.Application`:** Orquesta los casos de uso organizada por módulos funcionales (`Auth/`, `Users/`, `Cases/`, `Appointments/`, `Documents/`). Cada módulo cuenta con sus contratos de servicio (`Interfaces/`), implementaciones (`Services/`), modelos de transferencia (`DTOs/`) y componentes transversales (`Common/`).
+- **`LegalManager.Domain`:** Núcleo sin dependencias de frameworks externos. Contiene entidades con lógica de negocio encapsulada (`Entities/`), enums (`Enums/`), constantes y reglas como `LegalAreas`, `FieldLengths` y `DniFormat` (`Constants/`, `ValueObjects/`), excepciones de dominio (`Exceptions/`) e interfaces de abstracción (`Interfaces/`).
+- **`LegalManager.Application`:** Orquesta los casos de uso organizada por módulos funcionales (`Auth/`, `Users/`, `Cases/`, `Appointments/`, `Documents/`). Cada módulo cuenta con contratos de servicio (`Interfaces/`), implementaciones (`Services/`), DTOs (`DTOs/`) y validaciones transversales (`Common/`).
 - **`LegalManager.Infrastructure`:** Implementaciones técnicas concretas: acceso a datos con EF Core (`Persistence/`), repositorios (`Repositories/`), autenticación y seguridad con JWT y BCrypt (`Auth/`), cliente de IA externa (`AI/`), generación de PDF con QuestPDF (`Pdf/`), almacenamiento de archivos (`Storage/`) y servicio de correo SMTP con MailKit (`Email/`).
 - **`LegalManager.Presentation`:** Punto de entrada de la Web API. Aloja los controladores REST (`Controllers/`), middlewares de captura de excepciones y ProblemDetails (`Middleware/`), políticas de autorización (`Auth/`) y la configuración del contenedor de dependencias (`Program.cs`).
 
@@ -101,28 +109,23 @@ El sistema está construido en 4 proyectos desacoplados con flujo unidireccional
 
 ### B. Persistencia Relacional y Migraciones con EF Core (Code-First)
 - **Base de Datos:** Microsoft SQL Server (Azure SQL Database en producción).
-- **Mapeo de Herencia TPC (Table-Per-Concrete-Type):** La jerarquía polimórfica de `User` se persiste utilizando la estrategia TPC, generando tablas independientes para cada tipo concreto (`Clients`, `Lawyers`, `Admins`), optimizando consultas y evitando tablas dispersas o columnas nulas innecesarias.
-- **Relaciones Complejas:** Relación de muchos a muchos $N:M$ entre `Case` y `Lawyer` modelada mediante tabla intermedia `CaseLawyer`.
-- **Migraciones y Snapshots:** Historial de migraciones versionado con EF Core CLI (`InitialCreate`, `AddUniqueEmailDniIndexes`, `AddEmailVerificationAndReset`, `DiscardOrphanPendingAiSummaries`, `AddLawyerSchedule`, `UpdateDeactivatedAtToDateTime`, `UpdateCaseLastUpdateToDateTime`). La columna `LastUpdate` en `Cases` se persiste en formato `datetime2` y se actualiza de manera reactiva ante la carga o generación de nuevos documentos.
+- **Mapeo de Herencia TPC (Table-Per-Concrete-Type):** La jerarquía polimórfica de `User` se persiste utilizando la estrategia TPC, generando tablas independientes para cada tipo concreto (`Clients`, `Lawyers`, `Admins`), optimizando consultas y evitando columnas nulas innecesarias.
+- **Relaciones Complejas:** Relación muchos a muchos $N:M$ entre `Case` y `Lawyer` modelada mediante tabla intermedia `CaseLawyer`.
+- **Migraciones y Snapshots:** Historial de migraciones versionado con EF Core CLI. La columna `LastUpdate` en `Cases` se persiste en formato `datetime2` y se actualiza de manera reactiva ante la carga o generación de nuevos documentos.
 - **Resiliencia de Conexión:** Configuración de `EnableRetryOnFailure` en `Program.cs` para tolerar pausas automáticas de Azure SQL Serverless.
 
 ---
 
 ### C. Patrón Generic Repository y Repositorios Especializados
-Para abstraer la persistencia y estandarizar las operaciones de acceso a datos:
-
 - **Interfaz Genérica:** `IRepository<T>` en la capa de Dominio (`where T : class, IEntity`), definiendo los métodos base: `Add`, `Update`, `Delete`, `GetAllAsync`, `GetByIdAsync` y `SaveAsync`.
 - **Implementación Genérica Base:** `GenericRepository<T>` en Infraestructura, encapsulando las operaciones contra `DbSet<T>` y aplicando automáticamente el filtrado por baja lógica (`Active == true`).
-- **Registro en Contenedor (DI):** Registrado como tipo genérico abierto:
-  ```csharp
-  builder.Services.AddScoped(typeof(IRepository<>), typeof(GenericRepository<>));
-  ```
-- **Repositorios Específicos:** `UsersRepository`, `CasesRepository`, `AppointmentsRepository` y `DocumentsRepository` heredan de `GenericRepository<T>` e implementan sus interfaces correspondientes (`IUserRepository`, etc.), incorporando métodos especializados (búsquedas por email/DNI, validación de franjas horarias y control de concurrencia).
+- **Registro en Contenedor (DI):** Registrado como tipo genérico abierto (`AddScoped(typeof(IRepository<>), typeof(GenericRepository<>))`).
+- **Repositorios Específicos:** `UsersRepository`, `CasesRepository`, `AppointmentsRepository` y `DocumentsRepository` heredan de `GenericRepository<T>` incorporando consultas especializadas (búsquedas por email/DNI, validación de franjas horarias y control de concurrencia).
 
 ---
 
-### D. Inyección de Dependencias y Servicios Completos
-Todos los controladores delegan la ejecución en servicios de aplicación debidamente inyectados a través de interfaces (Inversión de Dependencias):
+### D. Inyección de Dependencias y Servicios
+Todos los controladores delegan la ejecución en servicios de aplicación inyectados a través de interfaces:
 
 - `IUserService` $\rightarrow$ `UserService`
 - `ICaseService` $\rightarrow$ `CaseService`
@@ -139,49 +142,41 @@ Todos los controladores delegan la ejecución en servicios de aplicación debida
 ---
 
 ### E. Consumo de Servicios de Terceros con HttpClientFactory y Resiliencia
-Para la generación de resúmenes de causas con Inteligencia Artificial, la API consume un servicio externo de inferencia LLM (compatible con OpenAI ejecutando `deepseek-v4.1-flash`):
-
-- **Cliente HTTP Tipado:** Registrado mediante `IHttpClientFactory`:
-  ```csharp
-  builder.Services.AddHttpClient<IAiSummaryService, OpenCodeAiSummaryService>(client => { ... })
-  ```
-- **Políticas de Resiliencia con Polly:** Envoltura configurada en orden decreciente:
-  1. *Retry con Backoff Exponencial y Jitter:* 3 intentos ante caídas de red, códigos 5xx o 429.
-  2. *Circuit Breaker:* Corta el tráfico durante 30 segundos tras registrar 5 fallas consecutivas.
-  3. *Timeout por Intento:* 15 segundos por intento (con `HttpClient.Timeout = Timeout.InfiniteTimeSpan`).
-  4. *Degradación Elegante:* Si el servicio no responde, levanta `AiSummaryUnavailableException`, capturada por el controlador para devolver `502 Bad Gateway` con mensaje claro al usuario, sin dejar documentos corruptos en el sistema.
+Para la generación de resúmenes de causas con Inteligencia Artificial, la API consume un servicio externo de inferencia LLM mediante `IHttpClientFactory` y políticas de resiliencia con **Polly**:
+1. **Retry con Backoff Exponencial y Jitter:** 3 intentos ante caídas de red, códigos `5xx` o `429`.
+2. **Circuit Breaker:** Corta el tráfico durante 30 segundos tras registrar 5 fallas consecutivas.
+3. **Timeout por Intento:** 15 segundos por intento (`HttpClient.Timeout = Timeout.InfiniteTimeSpan`).
+4. **Degradación Elegante:** Ante indisponibilidad, lanza `AiSummaryUnavailableException`, devolviendo `502 Bad Gateway` con mensaje claro sin dejar documentos corruptos.
 
 ---
 
 ### F. Autenticación y Autorización Funcional (JWT)
-- **Controlador de Autenticación (`AuthController`):** Endpoint funcional de login (`POST /api/auth/login`) que autentica credenciales validadas con BCrypt y emite tokens JWT firmados con algoritmo HMAC-SHA256.
-- **Configuración de Seguridad:** La clave secreta para la firma de tokens (`Jwt:Key`) se obtiene a través de variables de entorno seguras en el Web App de Azure en producción (y mediante `dotnet user-secrets` en entorno de desarrollo local), garantizando que nunca quede expuesta en el código fuente.
-- **Validación Estricta:** Parámetros con validación de emisor (`Issuer`), audiencia (`Audience`), firma y tiempo de vida (`ClockSkew: TimeSpan.Zero`).
-- **Políticas de Autorización:** Políticas declarativas (`AdminsOnly`, `AdminOrLawyer`, `AllRoles`) combinadas con validación de tenencia de recursos (*ownership*) en la capa de aplicación.
+- **Controlador de Autenticación (`AuthController`):** Endpoints de login (`POST /api/auth/login`), registro (`POST /api/auth/register`), confirmación de correo y recuperación de contraseña, autenticando credenciales con BCrypt y emitiendo tokens JWT HMAC-SHA256.
+- **Configuración de Seguridad:** La clave secreta (`Jwt:Key`) se inyecta mediante variables de entorno seguras en Azure App Service (o `dotnet user-secrets` en desarrollo local).
+- **Validación Estricta y Políticas:** Validación de `Issuer`, `Audience`, firma y tiempo de vida (`ClockSkew: TimeSpan.Zero`), combinada con políticas declarativas (`AdminsOnly`, `AdminOrLawyer`, `AllRoles`) y validación de tenencia (*ownership*) por recurso.
 
 ---
 
 ### G. Integración y Despliegue Continuo (CI/CD en Azure)
-- **Pipeline Automatizado en GitHub Actions:** Configurado en el repositorio a través del archivo `.github/workflows/deploy.yml`.
-- **Flujo de Ejecución:** Ante cada `push` en la rama `master`:
-  1. Descarga el código y configura el entorno de .NET 10.
-  2. Restaura dependencias y compila la solución en modo `Release`.
-  3. Ejecuta las migraciones de Entity Framework Core contra la base de datos Azure SQL (con script de reintentos para soportar encendido de bases serverless en pausa).
-  4. Publica los artefactos y realiza el despliegue automático hacia **Azure App Service**.
-- **Accesibilidad Pública Externa:** La API y sus endpoints se encuentran permanentemente operativos y accesibles en internet bajo su dominio de Azure.
+- **Pipeline Automatizado en GitHub Actions:** Configurado en `.github/workflows/deploy.yml`.
+- **Flujo de Ejecución:** Ante cada `push` en `master`:
+  1. Configura .NET 10, restaura dependencias y compila en modo `Release`.
+  2. Ejecuta migraciones de Entity Framework Core contra Azure SQL (con reintentos).
+  3. Publica y despliega automáticamente hacia **Azure App Service**.
 
 ---
 
 ### H. Endpoints y Funcionalidades Destacadas
 
 1. **Agenda y Disponibilidad Dinámica de Abogados:**
-   - `PATCH /api/user/lawyer/{id}/schedule`: Configura los días de la semana (`days`: `[1, 2, 3, 4, 5]`) y la lista de franjas horarias personalizadas (`slots`: `["08:30", "10:00", "15:30"]`).
-   - `GET /api/appointment/availability?lawyerId={id}&date={yyyy-MM-dd}`: Retorna en tiempo real los slots libres para una fecha determinada, considerando la agenda del profesional y filtrando turnos preexistentes.
+   - `PATCH /api/user/lawyer/{id}/schedule`: Configura días (`days`: `[1, 2, 3, 4, 5]`) y franjas horarias (`slots`: `["09:00", "10:30", ...]`).
+   - `GET /api/appointment/availability?lawyerId={id}&date={yyyy-MM-dd}`: Retorna en tiempo real los horarios libres filtrando turnos ya reservados.
 2. **Resúmenes con Inteligencia Artificial (Causas Abiertas y Cerradas):**
-   - `POST /api/case/{id}/summary`: Procesa el historial procesal y notas de la causa para sintetizar un resumen ejecutivo mediante LLM, permitiendo su ejecución tanto en causas en trámite (`Activo`, `Pendiente`) como archivadas (`Cerrado`).
-3. **Módulo de Papelera de Reciclaje y Restauración Lógica:**
-   - `GET /api/trash`: Permite auditar registros dados de baja lógica (`Active == false`) con paginación y discriminación por tipo de entidad (`users`, `clients`, `cases`, `appointments`).
-   - `POST /api/trash/{entityType}/{id}/restore`: Restaura de forma inmediata el elemento recuperando su visibilidad y operatividad.
+   - `POST /api/case/{id}/summary`: Sintetiza un resumen ejecutivo mediante LLM tanto en causas en trámite (`Activo`, `Pendiente`) como archivadas (`Cerrado`), generando un PDF sujeto a aprobación (`POST /api/document/{id}/approve`).
+3. **Módulo de Papelera de Reciclaje y Reseteo Controlado:**
+   - `GET /api/trash`: Audita registros dados de baja lógica (`Active == false`) discriminados por entidad (`users`, `clients`, `cases`, `appointments`, `documents`).
+   - `POST /api/trash/{entityType}/{id}/restore`: Restaura de forma inmediata el registro.
+   - `POST /api/trash/reset-and-seed`: Endpoint administrativo para reinicializar la base de datos con la seed completa del TIF.
 
 ---
 
@@ -215,18 +210,38 @@ Para la generación de resúmenes de causas con Inteligencia Artificial, la API 
    ```bash
    dotnet run --project LegalManager.Presentation
    ```
-   La API levantará en `http://localhost:5133` (o el puerto configurado en `launchSettings.json`). Al arrancar por primera vez, el servicio `DatabaseSeeder` inicializa automáticamente la base de datos con 3 cuentas confirmadas y un conjunto representativo de datos de prueba:
-   - **Administrador:** `admin@legalmanager.local` / `Admin123!`
-   - **Abogado:** `abogado@legalmanager.local` / `Abogado123!`
-   - **Cliente:** `cliente@legalmanager.local` / `Cliente123!`
-   - Incluye 3 expedientes (Activo, Pendiente y Cerrado con resumen IA), 5 documentos PDF válidos en almacenamiento y 4 turnos programados (incluyendo elementos de prueba en papelera).
+   La API levantará en `http://localhost:5133`. Al arrancar, `DatabaseSeeder` inicializa automáticamente una seed integral pensada para demostrar todos los flujos y estados del sistema:
+
+   | Rol | Nombre | Email | Contraseña | Detalle |
+   |---|---|---|---|---|
+   | **Administrador** | Admin Sistema | `admin@legalmanager.local` | `Admin123!` | Gestión global y papelera |
+   | **Abogado 1** | Mateo Quiroga | `abogado@legalmanager.local` | `Abogado123!` | `Civil, Familia, Comercial` |
+   | **Abogado 2** | Sofía Martínez | `sofia.martinez@legalmanager.local` | `Abogado123!` | `Laboral, Civil` |
+   | **Abogado 3** | Martín López | `martin.lopez@legalmanager.local` | `Abogado123!` | `Penal, Comercial` |
+   | **Cliente 1** | Agustín Angelini | `cliente@legalmanager.local` | `Cliente123!` | Perfil completo |
+   | **Cliente 2** | Valentina Rossi | `valentina.rossi@legalmanager.local` | `Cliente123!` | Perfil completo |
+   | **Cliente 3** | Lucas Fernández | `lucas.fernandez@legalmanager.local` | `Cliente123!` | Perfil incompleto (sin dirección) |
+   | **En Papelera** | Diego Morales | `diego.morales@legalmanager.local` | `Cliente123!` | Baja lógica (para restaurar) |
+
+   - **Expedientes (8):** `EXP-2026-001` a `EXP-2026-008`, cubriendo `Activo`, `Pendiente` y `Cerrado`, las 5 áreas legales (`Civil`, `Comercial`, `Penal`, `Laboral`, `Familia`), casos multi-área y multi-abogado, y 1 causa en papelera.
+   - **Documentos (10 PDFs):** cubre los 5 `DocumentType` (`Escrito`, `Expediente`, `Contrato`, `Prueba`, `Generado`), un Resumen IA aprobado, un Resumen IA pendiente de revisión, una Constancia PDF y 1 borrador en papelera.
+   - **Turnos (8):** cubre `Pendiente`, `Confirmado`, `Cancelado`, `Finalizado`, 1 turno de primera consulta sin expediente (`CaseId = null`) y 1 turno en papelera.
 
 ---
 
-## 6. Colección de Pruebas Automatizadas (Postman)
+## 6. Proyección y Mejoras Futuras
 
-El repositorio incluye una colección integral y 100% automatizada lista para correr en:  
+Gracias a su arquitectura desacoplada (*Clean Architecture*), el núcleo de **LegalManager** permite escalar hacia personalizaciones por estudio jurídico, entre ellas:
+- **Adaptación a medida por estudio:** Branding personalizado, flujos por jurisdicción (ej. integración de nomenclatura y seguimiento procesal provincial) y campos específicos por fuero.
+- **Sincronización con calendarios externos:** Exportación `.ics` / feeds iCal compatibles con Google Calendar y Apple Calendar.
+- **Notificaciones proactivas:** Recordatorios automáticos por correo electrónico y WhatsApp ante vencimientos procesales o turnos próximos.
+- **Soporte ampliado de evidencia:** Carga y previsualización de imágenes (JPG/PNG) además de documentación PDF.
+
+---
+
+## 7. Colección de Pruebas Automatizadas (Postman)
+
+El repositorio incluye una colección integral lista para ejecutar en:  
 📂 [`docs/LegalManager API.postman_collection.json`](./docs/LegalManager%20API.postman_collection.json)
 
-- **Total:** 64 peticiones y 107 aserciones de prueba automatizadas.
-- **Módulos Cubiertos:** Autenticación y recuperación de contraseñas, Gestión de Usuarios y Roles, Agenda y Horarios Flexibles de Abogados, Expedientes y Cierre Seguro, Turnos y Disponibilidad Dinámica, Gestión Documental con QuestPDF e IA, y Módulo Integral de Papelera de Reciclaje (Baja Lógica y Restauración).
+- **Total:** 64 peticiones y 107 aserciones automatizadas cubriendo autenticación, usuarios, agenda, expedientes, documentos PDF/IA y papelera de reciclaje.
