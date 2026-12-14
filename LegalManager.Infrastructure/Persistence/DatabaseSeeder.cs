@@ -22,12 +22,14 @@ namespace LegalManager.Infrastructure.Persistence
             var hasDemoLawyer = await context.Set<Lawyer>().AnyAsync(l => l.Email == "abogado@legalmanager.local");
             var hasDemoClient = await context.Set<Client>().AnyAsync(c => c.Email == "cliente@legalmanager.local");
             var hasTifSeed = await context.Cases.AnyAsync(c => c.CaseNumber == "EXP-2026-008");
+            var hasTifDefenseDates = await context.Appointments.AnyAsync(a =>
+                a.Title == "Consulta inicial por sucesión" && a.Date == new DateOnly(2026, 12, 16));
 
-            // Si falta alguno de los roles de prueba o la marca de la seed completa del TIF,
+            // Si falta alguno de los roles de prueba, la marca de la seed del TIF o las fechas de defensa,
             // o si se solicitó explícitamente, forzamos el reseteo limpio completo.
-            if (!hasDemoLawyer || !hasDemoClient || !hasTifSeed)
+            if (!hasDemoLawyer || !hasDemoClient || !hasTifSeed || !hasTifDefenseDates)
             {
-                logger.LogInformation("No se detectó la seed completa del TIF ('EXP-2026-008' o usuarios base). Forzando reinicialización limpia...");
+                logger.LogInformation("No se detectó la seed completa del TIF para el 16/12/2026. Forzando reinicialización limpia...");
                 forceReset = true;
             }
             else if (!forceReset)
@@ -323,27 +325,11 @@ namespace LegalManager.Infrastructure.Persistence
             doc10.Deactivate();
             context.Documents.Add(doc10);
 
-            // 4. Turnos (8 turnos: cubre Pendiente, Confirmado, Cancelado, Finalizado, primera consulta sin expediente y Papelera)
-            // Turno 1: Hoy (Confirmado)
+            // 4. Turnos (8 turnos centrados en la semana de la defensa del 16/12/2026)
+            // Turno 1: Miércoles 16/12 (Pendiente — Agustín con Mateo, listo para confirmar/cancelar en vivo)
             var app1 = new Appointment(
-                "Audiencia de ratificación",
-                DateOnly.FromDateTime(DateTime.Now),
-                new TimeOnly(15, 30),
-                new TimeOnly(17, 0),
-                "Control previo a audiencia de divorcio",
-                "Familia",
-                "Oficina Central - Piso 2",
-                "Traer DNI original y copia del convenio firmado.",
-                client1.Id,
-                lawyer1.Id,
-                case1.Id);
-            app1.Confirm();
-            context.Appointments.Add(app1);
-
-            // Turno 2: Mañana (Pendiente — para confirmar/cancelar en vivo)
-            var app2 = new Appointment(
                 "Consulta inicial por sucesión",
-                DateOnly.FromDateTime(DateTime.Now.AddDays(1)),
+                new DateOnly(2026, 12, 16),
                 new TimeOnly(10, 30),
                 new TimeOnly(12, 0),
                 "Revisión de documentación hereditaria",
@@ -353,12 +339,43 @@ namespace LegalManager.Infrastructure.Persistence
                 client1.Id,
                 lawyer1.Id,
                 case2.Id);
+            context.Appointments.Add(app1);
+
+            // Turno 2: Miércoles 16/12 (Pendiente SIN expediente — Primera consulta)
+            var app2 = new Appointment(
+                "Primera consulta legal",
+                new DateOnly(2026, 12, 16),
+                new TimeOnly(14, 0),
+                new TimeOnly(15, 30),
+                "Asesoramiento comercial preventivo",
+                "Comercial",
+                "Oficina Central - Sala 1",
+                "Consulta sin expediente previo para evaluar inicio de trámite.",
+                client3.Id,
+                lawyer3.Id,
+                null);
             context.Appointments.Add(app2);
 
-            // Turno 3: Mañana con Sofía (Confirmado)
+            // Turno 3: Jueves 17/12 (Confirmado — Agustín con Mateo, sigue activo tras la defensa de las 19:30)
             var app3 = new Appointment(
+                "Audiencia de ratificación",
+                new DateOnly(2026, 12, 17),
+                new TimeOnly(15, 30),
+                new TimeOnly(17, 0),
+                "Control previo a audiencia de divorcio",
+                "Familia",
+                "Oficina Central - Piso 2",
+                "Traer DNI original y copia del convenio firmado.",
+                client1.Id,
+                lawyer1.Id,
+                case1.Id);
+            app3.Confirm();
+            context.Appointments.Add(app3);
+
+            // Turno 4: Jueves 17/12 con Sofía (Confirmado)
+            var app4 = new Appointment(
                 "Preparación audiencia laboral",
-                DateOnly.FromDateTime(DateTime.Now.AddDays(1)),
+                new DateOnly(2026, 12, 17),
                 new TimeOnly(14, 0),
                 new TimeOnly(15, 30),
                 "Preparación de instancia conciliatoria",
@@ -368,28 +385,13 @@ namespace LegalManager.Infrastructure.Persistence
                 client2.Id,
                 lawyer2.Id,
                 case4.Id);
-            app3.Confirm();
-            context.Appointments.Add(app3);
-
-            // Turno 4: En 2 días (Pendiente SIN expediente — Primera consulta)
-            var app4 = new Appointment(
-                "Primera consulta legal",
-                DateOnly.FromDateTime(DateTime.Now.AddDays(2)),
-                new TimeOnly(10, 30),
-                new TimeOnly(12, 0),
-                "Asesoramiento comercial preventivo",
-                "Comercial",
-                "Oficina Central - Sala 1",
-                "Consulta sin expediente previo para evaluar inicio de trámite.",
-                client3.Id,
-                lawyer3.Id,
-                null);
+            app4.Confirm();
             context.Appointments.Add(app4);
 
-            // Turno 5: En 3 días (Confirmado)
+            // Turno 5: Viernes 18/12 (Confirmado)
             var app5 = new Appointment(
                 "Firma de convenio regulador",
-                DateOnly.FromDateTime(DateTime.Now.AddDays(3)),
+                new DateOnly(2026, 12, 18),
                 new TimeOnly(12, 0),
                 new TimeOnly(13, 30),
                 "Firma de convenio",
@@ -402,10 +404,10 @@ namespace LegalManager.Infrastructure.Persistence
             app5.Confirm();
             context.Appointments.Add(app5);
 
-            // Turno 6: En 4 días (Cancelado — cubre el 4.º estado)
+            // Turno 6: Viernes 18/12 (Cancelado — cubre el 4.º estado)
             var app6 = new Appointment(
                 "Revisión de oficios judiciales",
-                DateOnly.FromDateTime(DateTime.Now.AddDays(4)),
+                new DateOnly(2026, 12, 18),
                 new TimeOnly(9, 0),
                 new TimeOnly(10, 30),
                 "Control de oficios diligenciados",
@@ -418,10 +420,10 @@ namespace LegalManager.Infrastructure.Persistence
             app6.Cancel();
             context.Appointments.Add(app6);
 
-            // Turno 7: Pasado (Finalizado)
+            // Turno 7: Viernes 11/12 (Pasado -> Finalizado)
             var app7 = new Appointment(
                 "Entrevista de cierre comercial",
-                DateOnly.FromDateTime(DateTime.Now.AddDays(-5)),
+                new DateOnly(2026, 12, 11),
                 new TimeOnly(15, 30),
                 new TimeOnly(17, 0),
                 "Entrega de constancia de pago",
@@ -434,10 +436,10 @@ namespace LegalManager.Infrastructure.Persistence
             app7.Confirm();
             context.Appointments.Add(app7);
 
-            // Turno 8: En Papelera para pruebas
+            // Turno 8: Viernes 18/12 (En Papelera para pruebas)
             var app8 = new Appointment(
                 "Turno reprogramado anterior",
-                DateOnly.FromDateTime(DateTime.Now.AddDays(5)),
+                new DateOnly(2026, 12, 18),
                 new TimeOnly(15, 30),
                 new TimeOnly(17, 0),
                 "Revisión documental",
