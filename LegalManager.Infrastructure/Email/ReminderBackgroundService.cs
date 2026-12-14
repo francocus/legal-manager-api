@@ -82,7 +82,7 @@ namespace LegalManager.Infrastructure.Email
                             app.Location,
                             app.IsVirtual,
                             app.MeetingUrl,
-                            $"Con Dr./Dra. {lawyer?.FullName ?? "Cantori Abogados"}.",
+                            $"Abog. {lawyer?.FullName ?? "Cantori Abogados"}.",
                             cancellationToken);
                     }
 

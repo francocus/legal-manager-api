@@ -2,6 +2,7 @@ using LegalManager.Domain.Interfaces;
 
 using System.Text;
 using LegalManager.Domain.Enums;
+using LegalManager.Domain.ValueObjects;
 
 namespace LegalManager.Domain.Entities
 {
@@ -49,8 +50,12 @@ namespace LegalManager.Domain.Entities
             if (string.IsNullOrWhiteSpace(fileName))
                 throw new ArgumentException("El nombre del archivo es obligatorio.", nameof(fileName));
 
-            if (!contentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("Solo se permiten archivos PDF.", nameof(contentType));
+            var normalizedContentType = contentType?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (normalizedContentType == "image/jpg")
+                normalizedContentType = "image/jpeg";
+
+            if (normalizedContentType is not ("application/pdf" or "image/jpeg" or "image/png"))
+                throw new ArgumentException("Solo se permiten archivos PDF o imágenes JPG/PNG.", nameof(contentType));
 
             if (sizeBytes <= 0)
                 throw new ArgumentException("El archivo está vacío.", nameof(sizeBytes));
@@ -65,11 +70,11 @@ namespace LegalManager.Domain.Entities
             CaseId = caseId;
             FileName = fileName;
             FilePath = filePath;
-            ContentType = contentType;
+            ContentType = normalizedContentType;
             SizeBytes = sizeBytes;
             Type = type;
             UploadedByUserId = uploadedByUserId;
-            UploadDate = DateOnly.FromDateTime(DateTime.Now);
+            UploadDate = ArgentinaClock.Today;
             Active = true;
             GeneratedByAI = false;
             VisibleToClient = true;
@@ -96,7 +101,7 @@ namespace LegalManager.Domain.Entities
                 SizeBytes = Encoding.UTF8.GetByteCount(content),
                 Type = DocumentType.Generado,
                 UploadedByUserId = generatedByUserId,
-                UploadDate = DateOnly.FromDateTime(DateTime.Now),
+                UploadDate = ArgentinaClock.Today,
                 Active = true,
                 GeneratedByAI = true,
                 VisibleToClient = true

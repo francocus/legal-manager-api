@@ -13,7 +13,9 @@ namespace LegalManager.Domain.ValueObjects
         public const int BarNumber = 50;
         public const int CaseNumber = 50;
         public const int Title = 200;
-        public const int Area = 100;
+        public const int Area = 300;
+        public const int Court = 200;
+        public const int OpposingParty = 200;
         public const int LongText = 4000;
         public const int Reason = 500;
         public const int Location = 200;

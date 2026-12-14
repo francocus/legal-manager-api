@@ -154,7 +154,7 @@ namespace LegalManager.Application.Documents.Services
                 caseItem.StartDate.ToString("dd/MM/yyyy"),
                 caseItem.LastUpdate.ToString("dd/MM/yyyy HH:mm"),
                 caseItem.Description ?? string.Empty,
-                DateTime.Now.ToString("dd/MM/yyyy HH:mm")));
+                LegalManager.Domain.ValueObjects.ArgentinaClock.Now.ToString("dd/MM/yyyy HH:mm")));
 
             return new GeneratedDocumentDraftResponse(
                 "Constancia.pdf",

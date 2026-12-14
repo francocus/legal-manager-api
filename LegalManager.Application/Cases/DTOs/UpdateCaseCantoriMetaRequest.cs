@@ -3,6 +3,8 @@ namespace LegalManager.Application.Cases.DTOs
     public record UpdateCaseCantoriMetaRequest(
         bool? IsExtrajudicial = null,
         string? Cuij = null,
+        string? Court = null,
+        string? OpposingParty = null,
         string? MedicalExpert = null,
         DateOnly? NextHearingDate = null,
         bool ClearNextHearingDate = false,

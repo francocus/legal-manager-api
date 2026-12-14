@@ -65,6 +65,7 @@ namespace LegalManager.Presentation.Controllers
             return Ok(appointment);
         }
 
+        [Authorize(Policy = Policies.AdminOrLawyer)]
         [HttpPatch("{id}/confirm")]
         public async Task<ActionResult<AppointmentResponse>> Confirm([FromRoute] Guid id, CancellationToken cancellationToken)
         {
@@ -95,6 +96,20 @@ namespace LegalManager.Presentation.Controllers
             try
             {
                 var appointment = await appointmentService.RescheduleAsync(id, request, cancellationToken);
+                if (appointment == null) return NotFound($"No existe un elemento con el id {id}.");
+                return Ok(appointment);
+            }
+            catch (ArgumentException ex) { return BadRequest(ex.Message); }
+            catch (InvalidOperationException ex) { return Conflict(ex.Message); }
+        }
+
+        [Authorize(Policy = Policies.AdminOrLawyer)]
+        [HttpPatch("{id}/details")]
+        public async Task<ActionResult<AppointmentResponse>> UpdateDetails([FromRoute] Guid id, [FromBody] UpdateAppointmentDetailsRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var appointment = await appointmentService.UpdateDetailsAsync(id, request, cancellationToken);
                 if (appointment == null) return NotFound($"No existe un elemento con el id {id}.");
                 return Ok(appointment);
             }

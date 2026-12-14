@@ -1,5 +1,6 @@
 using LegalManager.Domain.Enums;
 using LegalManager.Domain.Interfaces;
+using LegalManager.Domain.ValueObjects;
 
 namespace LegalManager.Domain.Entities
 {
@@ -19,7 +20,7 @@ namespace LegalManager.Domain.Entities
         public string? Reason { get; private set; }
         public AppointmentStatus Status { get; private set; }
         public AppointmentStatus EffectiveStatus =>
-            Status == AppointmentStatus.Confirmado && Date.ToDateTime(Time) < DateTime.Now
+            Status == AppointmentStatus.Confirmado && Date.ToDateTime(EndTime) < ArgentinaClock.Now
                 ? AppointmentStatus.Finalizado
                 : Status;
         public string? Area { get; private set; }
@@ -91,7 +92,7 @@ namespace LegalManager.Domain.Entities
             Status = AppointmentStatus.Cancelado;
         }
 
-        public void Reschedule(DateOnly newDate, TimeOnly newTime, TimeOnly newEndTime)
+        public void Reschedule(DateOnly newDate, TimeOnly newTime, TimeOnly newEndTime, bool keepConfirmed = false)
         {
             if (Status == AppointmentStatus.Cancelado)
                 throw new InvalidOperationException("No se puede reprogramar un turno cancelado.");
@@ -102,8 +103,21 @@ namespace LegalManager.Domain.Entities
             Date = newDate;
             Time = newTime;
             EndTime = newEndTime;
-            Status = AppointmentStatus.Pendiente;
+            Status = keepConfirmed ? AppointmentStatus.Confirmado : AppointmentStatus.Pendiente;
             ReminderEmailSentAt = null;
+        }
+
+        public void UpdateDetails(string title, string? reason, string? location, string? notes, bool isVirtual, string? meetingUrl)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+                throw new ArgumentException("El título del turno es obligatorio.", nameof(title));
+
+            Title = title.Trim();
+            Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+            Location = string.IsNullOrWhiteSpace(location) ? null : location.Trim();
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+            IsVirtual = isVirtual;
+            MeetingUrl = isVirtual ? (string.IsNullOrWhiteSpace(meetingUrl) ? null : meetingUrl.Trim()) : null;
         }
 
         public void UpdateNotes(string? location, string? notes, bool? isVirtual = null, string? meetingUrl = null)

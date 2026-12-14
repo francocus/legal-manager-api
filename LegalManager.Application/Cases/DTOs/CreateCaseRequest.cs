@@ -18,6 +18,8 @@ namespace LegalManager.Application.Cases.DTOs
         Guid LawyerId,
         bool IsExtrajudicial = false,
         string? Cuij = null,
+        [param: StringLength(FieldLengths.Court)] string? Court = null,
+        [param: StringLength(FieldLengths.OpposingParty)] string? OpposingParty = null,
         string? MedicalExpert = null,
         string? ChecklistJson = null);
 }

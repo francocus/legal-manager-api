@@ -22,7 +22,8 @@ namespace LegalManager.Application.Cases.Services
         IUserRepository usersRepository,
         IAppointmentRepository appointmentsRepository,
         ICurrentUser currentUser,
-        INotificationEmailService notificationEmailService) : ICaseService
+        INotificationEmailService notificationEmailService,
+        IAiSummaryService aiSummaryService) : ICaseService
     {
         public async Task<CaseResponse> CreateAsync(CreateCaseRequest request, CancellationToken cancellationToken = default)
         {
@@ -42,11 +43,13 @@ namespace LegalManager.Application.Cases.Services
                 throw new ForbiddenException("Un abogado solo puede crear expedientes a su propio nombre.");
 
             var caseItem = new Case(request.CaseNumber, request.Title, request.Area, request.StartDate, request.Description, request.Notes, request.ClientId, (Lawyer)initialLawyer, currentUser.Id);
-            if (request.IsExtrajudicial || !string.IsNullOrWhiteSpace(request.Cuij) || !string.IsNullOrWhiteSpace(request.MedicalExpert) || !string.IsNullOrWhiteSpace(request.ChecklistJson))
+            if (request.IsExtrajudicial || !string.IsNullOrWhiteSpace(request.Cuij) || !string.IsNullOrWhiteSpace(request.Court) || !string.IsNullOrWhiteSpace(request.OpposingParty) || !string.IsNullOrWhiteSpace(request.MedicalExpert) || !string.IsNullOrWhiteSpace(request.ChecklistJson))
             {
                 caseItem.UpdateCantoriMeta(
                     isExtrajudicial: request.IsExtrajudicial,
                     cuij: request.Cuij,
+                    court: request.Court,
+                    opposingParty: request.OpposingParty,
                     medicalExpert: request.MedicalExpert,
                     checklistJson: request.ChecklistJson);
             }
@@ -113,11 +116,13 @@ namespace LegalManager.Application.Cases.Services
             EnsureCanManage(caseItem);
 
             caseItem.UpdateDetails(request.Title, request.Area, request.Description, request.Notes);
-            if (request.IsExtrajudicial.HasValue || request.Cuij != null || request.MedicalExpert != null)
+            if (request.IsExtrajudicial.HasValue || request.Cuij != null || request.Court != null || request.OpposingParty != null || request.MedicalExpert != null)
             {
                 caseItem.UpdateCantoriMeta(
                     isExtrajudicial: request.IsExtrajudicial,
                     cuij: request.Cuij,
+                    court: request.Court,
+                    opposingParty: request.OpposingParty,
                     medicalExpert: request.MedicalExpert);
             }
             await casesRepository.SaveAsync(cancellationToken);
@@ -137,6 +142,8 @@ namespace LegalManager.Application.Cases.Services
             caseItem.UpdateCantoriMeta(
                 isExtrajudicial: request.IsExtrajudicial,
                 cuij: request.Cuij,
+                court: request.Court,
+                opposingParty: request.OpposingParty,
                 medicalExpert: request.MedicalExpert,
                 nextHearingDate: request.NextHearingDate,
                 clearNextHearingDate: request.ClearNextHearingDate,
@@ -173,6 +180,79 @@ namespace LegalManager.Application.Cases.Services
 
             await casesRepository.SaveAsync(cancellationToken);
             return true;
+        }
+
+        public async Task<bool> SendChecklistEmailAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var caseItem = await casesRepository.GetByIdAsync(id, cancellationToken);
+            if (caseItem == null) return false;
+
+            EnsureCanManage(caseItem);
+
+            var client = await usersRepository.GetByIdAsync(caseItem.ClientId, cancellationToken);
+            if (client == null || string.IsNullOrWhiteSpace(client.Email))
+                throw new InvalidOperationException("El cliente no tiene un correo electrónico válido.");
+
+            if (string.IsNullOrWhiteSpace(caseItem.ChecklistJson))
+                throw new InvalidOperationException("El expediente no tiene una plantilla de documentación cargada.");
+
+            using var doc = System.Text.Json.JsonDocument.Parse(caseItem.ChecklistJson);
+            if (!doc.RootElement.TryGetProperty("items", out var itemsEl) || itemsEl.ValueKind != System.Text.Json.JsonValueKind.Array)
+                throw new InvalidOperationException("No hay requisitos cargados en el checklist.");
+
+            var pending = new List<string>();
+            var completed = new List<string>();
+            foreach (var item in itemsEl.EnumerateArray())
+            {
+                var label = item.TryGetProperty("label", out var l) ? l.GetString() : null;
+                if (string.IsNullOrWhiteSpace(label)) continue;
+                var isChecked = item.TryGetProperty("checked", out var ch) && ch.ValueKind == System.Text.Json.JsonValueKind.True;
+                if (isChecked) completed.Add(label);
+                else pending.Add(label);
+            }
+
+            var lines = new List<string>();
+            if (pending.Count > 0)
+            {
+                lines.Add("Documentación pendiente de entrega:");
+                lines.AddRange(pending.Select(p => $"• {p}"));
+            }
+            else
+            {
+                lines.Add("¡Ya recibimos toda la documentación requerida!");
+            }
+
+            if (completed.Count > 0)
+            {
+                lines.Add("");
+                lines.Add($"Documentación ya entregada ({completed.Count}):");
+                lines.AddRange(completed.Select(c => $"✓ {c}"));
+            }
+
+            await notificationEmailService.SendCaseAlertEmailAsync(
+                client.Email,
+                client.FullName,
+                "Documentación requerida para su expediente",
+                caseItem.CaseNumber,
+                caseItem.Title,
+                string.Join("\n", lines),
+                cancellationToken);
+
+            return true;
+        }
+
+        public async Task<string> TranslateMovementAsync(Guid id, string rawMovement, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(rawMovement))
+                throw new ArgumentException("Ingresá el texto del decreto o movimiento para traducir.");
+
+            var caseItem = await casesRepository.GetByIdAsync(id, cancellationToken);
+            if (caseItem == null)
+                throw new ArgumentException("El expediente indicado no existe.");
+
+            EnsureCanManage(caseItem);
+
+            return await aiSummaryService.TranslateMovementForClientAsync(rawMovement.Trim(), caseItem.Title, cancellationToken);
         }
 
         private async Task NotifyCaseEventAsync(Case caseItem, string kind, CancellationToken cancellationToken)
@@ -268,6 +348,9 @@ namespace LegalManager.Application.Cases.Services
 
         public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
         {
+            if (!currentUser.IsAdmin)
+                throw new ForbiddenException("Solo el administrador titular puede dar de baja expedientes.");
+
             var caseItem = await casesRepository.GetByIdAsync(id, cancellationToken);
             if (caseItem == null) return false;
 

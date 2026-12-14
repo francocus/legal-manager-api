@@ -16,6 +16,7 @@ namespace LegalManager.Presentation.Controllers
         public async Task<ActionResult<TrashResponse>> GetTrash(CancellationToken cancellationToken)
             => Ok(await trashService.GetTrashAsync(cancellationToken));
 
+        [Authorize(Policy = Policies.AdminsOnly)]
         [HttpPost("case/{id}/restore")]
         public async Task<ActionResult> RestoreCase([FromRoute] Guid id, CancellationToken cancellationToken)
         {
@@ -52,6 +53,7 @@ namespace LegalManager.Presentation.Controllers
             catch (InvalidOperationException ex) { return Conflict(ex.Message); }
         }
 
+        [Authorize(Policy = Policies.AdminsOnly)]
         [HttpPost("user/{id}/restore")]
         public async Task<ActionResult> RestoreUser([FromRoute] Guid id, CancellationToken cancellationToken)
         {

@@ -6,9 +6,21 @@ namespace LegalManager.Domain.Constants
     /// </summary>
     public static class LegalAreas
     {
-        public static readonly string[] All = ["Civil", "Comercial", "Penal", "Laboral", "Familia"];
+        public static readonly string[] All =
+        [
+            "Laboral",
+            "ART y Accidentes de Trabajo",
+            "Accidentes de Tránsito",
+            "Sucesiones",
+            "Empresas",
+            "Salud / Amparos",
+            "Civil",
+            "Comercial",
+            "Penal",
+            "Familia"
+        ];
 
         public static bool Contains(string value) =>
-            All.Contains(value, StringComparer.Ordinal);
+            All.Contains(value, StringComparer.OrdinalIgnoreCase);
     }
 }

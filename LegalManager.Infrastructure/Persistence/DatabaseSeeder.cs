@@ -35,7 +35,75 @@ namespace LegalManager.Infrastructure.Persistence
             }
             else if (!forceReset)
             {
-                logger.LogInformation("La base de datos ya contiene los usuarios de la seed de prueba requeridos, se omite el seed.");
+                logger.LogInformation("La base de datos ya contiene los usuarios de la seed de prueba requeridos, ejecutando backfill forense...");
+                var backfillSpec = new Dictionary<string, (string Title, string Area, string? Court, string? OpposingParty)>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["EXP-2026-C01"] = ("Ramírez, Carlos c/ Obra Social s/ Amparo de Salud", "Salud / Amparos, Civil", "Juzgado Federal N° 2 — Rosario", "Obra Social Provincial"),
+                    ["EXP-2026-C02"] = ("Ramírez, Carlos s/ Prescripción Adquisitiva (Cañada de Gómez)", "Civil, Comercial", "Juzgado Civil y Comercial 1ª Nom. — Cañada de Gómez", "Titulares registrales"),
+                    ["EXT-2026-003"] = ("Gómez, Laura c/ La Segunda Seguros — Reclamo Tránsito", "Accidentes de Tránsito, Civil", null, "La Segunda Cooperativa de Seguros"),
+                    ["EXP-2026-C04"] = ("Ramírez, Carlos c/ Prevención ART s/ Accidente In Itinere", "ART y Accidentes de Trabajo, Laboral", "Comisión Médica N° 7 (SRT) / Juzg. Laboral Rosario", "Prevención ART S.A."),
+                    ["EXP-2026-C05"] = ("Gómez, Alberto s/ Sucesión Ab Intestato", "Sucesiones, Civil", "Juzgado Civil y Comercial 7ª Nom. — Rosario", null),
+                    ["EXP-2026-C06"] = ("Gómez, Laura c/ Metalúrgica Rosario S.R.L. s/ Despido (TCL)", "Laboral", null, "Metalúrgica Rosario S.R.L.")
+                };
+
+                var existingDemoCases = await context.Cases
+                    .Where(c => backfillSpec.Keys.Contains(c.CaseNumber))
+                    .ToListAsync();
+
+                var changed = false;
+                var todayAr = LegalManager.Domain.ValueObjects.ArgentinaClock.Today;
+
+                foreach (var c in existingDemoCases)
+                {
+                    if (!backfillSpec.TryGetValue(c.CaseNumber, out var spec)) continue;
+
+                    var hasLegacyArea = c.Area.Contains("Consumidor", StringComparison.OrdinalIgnoreCase)
+                        || c.Area.Contains("Seguridad Social", StringComparison.OrdinalIgnoreCase)
+                        || c.Area.Contains("Contractual", StringComparison.OrdinalIgnoreCase)
+                        || (c.CaseNumber == "EXT-2026-003" && c.Area == "Civil")
+                        || (c.CaseNumber == "EXP-2026-C05" && c.Area == "Familia, Civil");
+
+                    if (hasLegacyArea && c.Status != CaseStatus.Cerrado)
+                    {
+                        c.UpdateDetails(spec.Title, spec.Area, c.Description, c.Notes);
+                        changed = true;
+                    }
+
+                    if ((string.IsNullOrWhiteSpace(c.Court) && spec.Court != null) ||
+                        (string.IsNullOrWhiteSpace(c.OpposingParty) && spec.OpposingParty != null))
+                    {
+                        c.UpdateCantoriMeta(
+                            court: string.IsNullOrWhiteSpace(c.Court) ? spec.Court : null,
+                            opposingParty: string.IsNullOrWhiteSpace(c.OpposingParty) ? spec.OpposingParty : null);
+                        changed = true;
+                    }
+
+                    if (c.CaseNumber == "EXP-2026-C04" && c.NextHearingDate.HasValue && c.NextHearingDate.Value < todayAr)
+                    {
+                        c.UpdateCantoriMeta(nextHearingDate: todayAr.AddDays(2));
+                        changed = true;
+                    }
+                }
+
+                var virtualDemoApps = await context.Appointments
+                    .Where(a => a.IsVirtual && (a.Title == "Solicitud de turno" || a.Location == "Cantori Abogados · Zona Rosario (Presencial o a distancia)"))
+                    .ToListAsync();
+
+                foreach (var app in virtualDemoApps)
+                {
+                    app.UpdateDetails(
+                        app.Title == "Solicitud de turno" ? "Consulta por accidente — Presupuesto" : app.Title,
+                        app.Reason,
+                        "Videollamada Google Meet",
+                        app.Notes,
+                        app.IsVirtual,
+                        app.MeetingUrl);
+                    changed = true;
+                }
+
+                if (changed)
+                    await context.SaveChangesAsync();
+
                 return;
             }
 
@@ -269,7 +337,7 @@ namespace LegalManager.Infrastructure.Persistence
                 passwordHasher.Hash("Joaquin123!"),
                 "T° 52 F° 104",
                 "5493415552200",
-                ["Civil", "Consumidor"],
+                ["Civil", "Salud / Amparos"],
                 "{\"days\":[1,3,5],\"slots\":[\"09:00\",\"10:00\",\"11:00\",\"12:00\"]}");
             joaquinLawyer.ConfirmEmail();
             context.Set<Lawyer>().Add(joaquinLawyer);
@@ -282,7 +350,7 @@ namespace LegalManager.Infrastructure.Persistence
                 passwordHasher.Hash("Gonzalo123!"),
                 "T° 51 F° 88",
                 "5493415553300",
-                ["Civil", "Contractual", "Societario"],
+                ["Civil", "Comercial", "Empresas"],
                 "{\"days\":[2,4],\"slots\":[\"10:00\",\"11:30\",\"14:00\",\"15:30\"]}");
             gonzaloLawyer.ConfirmEmail();
             context.Set<Lawyer>().Add(gonzaloLawyer);
@@ -313,8 +381,8 @@ namespace LegalManager.Infrastructure.Persistence
 
             var cantoriCase1 = new Case(
                 "EXP-2026-C01",
-                "Amparo de Salud — Cobertura medicación",
-                "Civil, Consumidor",
+                "Gómez, Carlos c/ Obra Social s/ Amparo de Salud",
+                "Salud / Amparos, Civil",
                 DateOnly.FromDateTime(DateTime.Now.AddDays(-15)),
                 "Acción de amparo con medida cautelar por cobertura integral de medicación.",
                 "Caso compartido en firma conjunta con Joaquín Méndez.",
@@ -325,6 +393,8 @@ namespace LegalManager.Infrastructure.Persistence
             cantoriCase1.UpdateCantoriMeta(
                 isExtrajudicial: false,
                 cuij: "21-02948172-4",
+                court: "Juzgado Federal N° 2 — Rosario",
+                opposingParty: "Obra Social Provincial",
                 nextHearingDate: DateOnly.FromDateTime(DateTime.Now.AddDays(5)),
                 nextHearingTime: "10:30",
                 nextHearingLocation: "Juzgado Federal N° 2 — Rosario",
@@ -334,8 +404,8 @@ namespace LegalManager.Infrastructure.Persistence
 
             var cantoriCase2 = new Case(
                 "EXT-2026-003",
-                "Accidente de Tránsito — Reclamo aseguradora",
-                "Civil",
+                "Gómez, Laura — Accidente de Tránsito (Reclamo aseguradora)",
+                "Accidentes de Tránsito, Civil",
                 DateOnly.FromDateTime(DateTime.Now.AddDays(-6)),
                 "Reclamo extrajudicial por choque en Av. Pellegrini y Balcarce.",
                 "Falta recibir presupuesto final del taller para cerrar acuerdo.",
@@ -345,14 +415,15 @@ namespace LegalManager.Infrastructure.Persistence
             cantoriCase2.ChangeStatus(CaseStatus.Pendiente);
             cantoriCase2.UpdateCantoriMeta(
                 isExtrajudicial: true,
+                opposingParty: "La Segunda Cooperativa de Seguros",
                 timelineJson: "[{\"id\":\"tl-301\",\"date\":\"" + DateTime.Now.AddDays(-4).ToString("yyyy-MM-dd") + "\",\"text\":\"Reclamo extrajudicial ingresado ante la compañía aseguradora.\",\"author\":\"Pablo Cantori\",\"clientVisible\":true}]",
                 checklistJson: "{\"templateKey\":\"transito\",\"items\":[{\"id\":\"c-1\",\"label\":\"DNI (anverso y reverso)\",\"checked\":true},{\"id\":\"c-2\",\"label\":\"Licencia de conducir vigente\",\"checked\":true},{\"id\":\"c-3\",\"label\":\"Denuncia administrativa en tu seguro\",\"checked\":true},{\"id\":\"c-4\",\"label\":\"Presupuesto de reparación del vehículo\",\"checked\":false}]}");
             context.Cases.Add(cantoriCase2);
 
             var cantoriCase3 = new Case(
                 "EXP-2026-C04",
-                "Accidente In Itinere c/ Prevención ART",
-                "Laboral, Seguridad Social",
+                "Ramírez, Carlos c/ Prevención ART s/ Accidente In Itinere",
+                "ART y Accidentes de Trabajo, Laboral",
                 DateOnly.FromDateTime(DateTime.Now.AddDays(-18)),
                 "Determinación de incapacidad laboral ante Comisión Médica.",
                 "Coordinado con el Dr. Ricardo Martínez (médico legista).",
@@ -363,6 +434,8 @@ namespace LegalManager.Infrastructure.Persistence
             cantoriCase3.UpdateCantoriMeta(
                 isExtrajudicial: false,
                 cuij: "21-05519033-8",
+                court: "Comisión Médica N° 7 (SRT) / Juzg. Laboral Rosario",
+                opposingParty: "Prevención ART S.A.",
                 medicalExpert: "Dr. Ricardo Martínez (Médico Legista — Junta Médica)",
                 nextHearingDate: DateOnly.FromDateTime(DateTime.Now.AddDays(1)),
                 nextHearingTime: "11:00",
@@ -374,8 +447,8 @@ namespace LegalManager.Infrastructure.Persistence
 
             var cantoriCase4 = new Case(
                 "EXP-2026-C05",
-                "Sucesión — Gómez, Alberto",
-                "Familia, Civil",
+                "Gómez, Alberto s/ Sucesión Ab Intestato",
+                "Sucesiones, Civil",
                 DateOnly.FromDateTime(DateTime.Now.AddDays(-30)),
                 "Sucesión ab intestato con dos bienes registrables.",
                 "Próxima audiencia de testigos confirmada.",
@@ -385,6 +458,7 @@ namespace LegalManager.Infrastructure.Persistence
             cantoriCase4.UpdateCantoriMeta(
                 isExtrajudicial: false,
                 cuij: "21-01839201-7",
+                court: "Juzgado Civil y Comercial 7ª Nom. — Rosario",
                 nextHearingDate: DateOnly.FromDateTime(DateTime.Now.AddDays(9)),
                 nextHearingTime: "09:30",
                 nextHearingLocation: "Tribunales Provinciales — Balcarce 1651, Puerta Principal",
@@ -394,8 +468,8 @@ namespace LegalManager.Infrastructure.Persistence
 
             var cantoriCase5 = new Case(
                 "EXP-2026-C02",
-                "Prescripción Adquisitiva — Cañada de Gómez",
-                "Civil, Contractual",
+                "Ramírez, Carlos s/ Prescripción Adquisitiva (Cañada de Gómez)",
+                "Civil, Comercial",
                 DateOnly.FromDateTime(DateTime.Now.AddDays(-25)),
                 "Juicio de usucapión veinteañal de inmueble urbano.",
                 "Trabajado en firma conjunta con Gonzalo Pereyra.",
@@ -403,7 +477,11 @@ namespace LegalManager.Infrastructure.Persistence
                 pabloLawyer,
                 pabloAdmin.Id);
             cantoriCase5.AddLawyer(gonzaloLawyer);
-            cantoriCase5.UpdateCantoriMeta(isExtrajudicial: false, cuij: "21-04118290-1");
+            cantoriCase5.UpdateCantoriMeta(
+                isExtrajudicial: false,
+                cuij: "21-04118290-1",
+                court: "Juzgado Civil y Comercial 1ª Nom. — Cañada de Gómez",
+                opposingParty: "Titulares registrales");
             context.Cases.Add(cantoriCase5);
 
             var cantoriCase6 = new Case(
@@ -418,6 +496,7 @@ namespace LegalManager.Infrastructure.Persistence
                 pabloAdmin.Id);
             cantoriCase6.UpdateCantoriMeta(
                 isExtrajudicial: true,
+                opposingParty: "Metalúrgica Rosario S.R.L.",
                 timelineJson: "[{\"id\":\"tl-602\",\"date\":\"" + DateTime.Now.AddDays(-2).ToString("yyyy-MM-dd") + "\",\"text\":\"Se remitió telegrama laboral intimando registro y pago de indemnización.\",\"author\":\"Pablo Cantori\",\"clientVisible\":true},{\"id\":\"tl-601\",\"date\":\"" + DateTime.Now.AddDays(-6).ToString("yyyy-MM-dd") + "\",\"text\":\"Consulta inicial y análisis de recibos de sueldo.\",\"author\":\"Pablo Cantori\",\"clientVisible\":true}]",
                 checklistJson: "{\"templateKey\":\"despidos\",\"items\":[{\"id\":\"chk-601\",\"label\":\"DNI (anverso y reverso)\",\"checked\":true},{\"id\":\"chk-602\",\"label\":\"Recibos de sueldo (últimos 12 meses)\",\"checked\":true},{\"id\":\"chk-603\",\"label\":\"Telegramas laborales enviados y recibidos\",\"checked\":false},{\"id\":\"chk-604\",\"label\":\"Mensajes, mails o comunicaciones del empleador\",\"checked\":false},{\"id\":\"chk-605\",\"label\":\"Liquidación final (si fue entregada)\",\"checked\":false}]}",
                 criticalDeadlineDate: DateOnly.FromDateTime(DateTime.Now.AddDays(2)),
@@ -455,13 +534,13 @@ namespace LegalManager.Infrastructure.Persistence
             context.Appointments.Add(cApp1);
 
             var cApp2 = new Appointment(
-                "Solicitud de turno",
+                "Consulta por accidente — Presupuesto",
                 DateOnly.FromDateTime(DateTime.Now.AddDays(2)),
                 new TimeOnly(15, 0),
                 new TimeOnly(15, 30),
                 "Traer presupuesto del taller por choque",
-                "Civil",
-                "Cantori Abogados · Zona Rosario (Presencial o a distancia)",
+                "Accidentes de Tránsito",
+                "Videollamada Google Meet",
                 "Consulta por videollamada con el Dr. Pablo Cantori.",
                 lauraClient.Id,
                 pabloLawyer.Id,

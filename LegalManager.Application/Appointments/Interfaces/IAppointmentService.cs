@@ -25,6 +25,8 @@ namespace LegalManager.Application.Appointments.Interfaces
 
         Task<AppointmentResponse?> RescheduleAsync(Guid id, RescheduleAppointmentRequest request, CancellationToken cancellationToken = default);
 
+        Task<AppointmentResponse?> UpdateDetailsAsync(Guid id, UpdateAppointmentDetailsRequest request, CancellationToken cancellationToken = default);
+
         Task<bool> SendReminderEmailAsync(Guid id, CancellationToken cancellationToken = default);
 
         Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);

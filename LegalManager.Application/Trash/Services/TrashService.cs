@@ -24,10 +24,11 @@ namespace LegalManager.Application.Trash.Services
 
         public async Task<bool> RestoreCaseAsync(Guid id, CancellationToken cancellationToken = default)
         {
+            if (!currentUser.IsAdmin)
+                throw new ForbiddenException("Solo el administrador titular puede restaurar expedientes.");
+
             var caseItem = await casesRepository.GetByIdIncludingInactiveAsync(id, cancellationToken);
             if (caseItem == null) return false;
-
-            await EnsureOwnsCaseAsync(caseItem, cancellationToken);
 
             if (caseItem.Active)
                 throw new InvalidOperationException("El elemento no está en la papelera.");
@@ -98,7 +99,7 @@ namespace LegalManager.Application.Trash.Services
             var lawyerCaseIds = (await casesRepository.GetCaseIdsForLawyerAsync(lawyerId, cancellationToken)).ToHashSet();
 
             return await BuildTrashResponseAsync(
-                (await casesRepository.GetInactiveAsync(cancellationToken)).Where(c => lawyerCaseIds.Contains(c.Id)).ToList(),
+                [],
                 (await appointmentsRepository.GetInactiveAsync(cancellationToken)).Where(a => a.LawyerId == lawyerId).ToList(),
                 (await documentsRepository.GetInactiveAsync(cancellationToken)).Where(d => lawyerCaseIds.Contains(d.CaseId)).ToList(),
                 [],

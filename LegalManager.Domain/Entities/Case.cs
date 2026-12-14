@@ -24,6 +24,8 @@ namespace LegalManager.Domain.Entities
 
         public bool IsExtrajudicial { get; private set; }
         public string? Cuij { get; private set; }
+        public string? Court { get; private set; }
+        public string? OpposingParty { get; private set; }
         public string? MedicalExpert { get; private set; }
         public DateOnly? NextHearingDate { get; private set; }
         public string? NextHearingTime { get; private set; }
@@ -105,6 +107,8 @@ namespace LegalManager.Domain.Entities
         public void UpdateCantoriMeta(
             bool? isExtrajudicial = null,
             string? cuij = null,
+            string? court = null,
+            string? opposingParty = null,
             string? medicalExpert = null,
             DateOnly? nextHearingDate = null,
             bool clearNextHearingDate = false,
@@ -122,6 +126,12 @@ namespace LegalManager.Domain.Entities
 
             if (cuij != null)
                 Cuij = IsExtrajudicial ? null : (string.IsNullOrWhiteSpace(cuij) ? null : cuij.Trim());
+
+            if (court != null)
+                Court = IsExtrajudicial ? null : (string.IsNullOrWhiteSpace(court) ? null : court.Trim());
+
+            if (opposingParty != null)
+                OpposingParty = string.IsNullOrWhiteSpace(opposingParty) ? null : opposingParty.Trim();
 
             if (medicalExpert != null)
                 MedicalExpert = string.IsNullOrWhiteSpace(medicalExpert) ? null : medicalExpert.Trim();

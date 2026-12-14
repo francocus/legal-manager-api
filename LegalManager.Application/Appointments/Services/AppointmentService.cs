@@ -62,8 +62,8 @@ namespace LegalManager.Application.Appointments.Services
         public async Task<IReadOnlyList<AppointmentResponse>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             var appointments = await appointmentsRepository.GetAllAsync(cancellationToken);
-
-            return FilterByRole(appointments).Select(AppointmentResponse.Desde).ToList();
+            var filtered = await FilterByRoleAsync(appointments, cancellationToken);
+            return filtered.Select(AppointmentResponse.Desde).ToList();
         }
 
         public async Task<PagedResponse<AppointmentResponse>> GetPagedAsync(int? page, int? pageSize, CancellationToken cancellationToken = default)
@@ -76,7 +76,7 @@ namespace LegalManager.Application.Appointments.Services
                 return new PagedResponse<AppointmentResponse>(adminItems.Select(AppointmentResponse.Desde).ToList(), currentPage, currentPageSize, adminTotal);
             }
 
-            var visible = FilterByRole(await appointmentsRepository.GetAllAsync(cancellationToken))
+            var visible = (await FilterByRoleAsync(await appointmentsRepository.GetAllAsync(cancellationToken), cancellationToken))
                 .OrderBy(a => a.Id)
                 .ToList();
 
@@ -89,12 +89,17 @@ namespace LegalManager.Application.Appointments.Services
             return new PagedResponse<AppointmentResponse>(items, currentPage, currentPageSize, visible.Count);
         }
 
-        private IReadOnlyList<Appointment> FilterByRole(IReadOnlyList<Appointment> appointments)
+        private async Task<IReadOnlyList<Appointment>> FilterByRoleAsync(IReadOnlyList<Appointment> appointments, CancellationToken cancellationToken)
         {
             if (currentUser.IsAdmin) return appointments;
 
             if (currentUser.IsLawyer)
-                return appointments.Where(a => a.LawyerId == currentUser.Id).ToList();
+            {
+                var lawyerCaseIds = (await casesRepository.GetCaseIdsForLawyerAsync(currentUser.Id, cancellationToken)).ToHashSet();
+                return appointments
+                    .Where(a => a.LawyerId == currentUser.Id || (a.CaseId.HasValue && lawyerCaseIds.Contains(a.CaseId.Value)))
+                    .ToList();
+            }
 
             return appointments.Where(a => a.ClientId == currentUser.Id).ToList();
         }
@@ -168,7 +173,7 @@ namespace LegalManager.Application.Appointments.Services
             var appointment = await appointmentsRepository.GetByIdAsync(id, cancellationToken);
             if (appointment == null) return null;
 
-            EnsureCanAccess(appointment);
+            await EnsureCanAccessAsync(appointment, cancellationToken);
 
             return AppointmentResponse.Desde(appointment);
         }
@@ -178,9 +183,21 @@ namespace LegalManager.Application.Appointments.Services
             var appointment = await appointmentsRepository.GetByIdAsync(id, cancellationToken);
             if (appointment == null) return null;
 
-            EnsureCanAccess(appointment);
+            await EnsureCanManageAsync(appointment, cancellationToken);
 
             appointment.Confirm();
+            if (appointment.IsVirtual && string.IsNullOrWhiteSpace(appointment.MeetingUrl))
+            {
+                var shortCode = appointment.Id.ToString("N")[..8];
+                var autoUrl = $"https://meet.jit.si/CantoriAbogados-{shortCode}";
+                appointment.UpdateDetails(
+                    appointment.Title,
+                    appointment.Reason,
+                    appointment.Location,
+                    appointment.Notes,
+                    true,
+                    autoUrl);
+            }
             await appointmentsRepository.SaveAsync(cancellationToken);
             await NotifyAppointmentAsync(appointment, "Turno confirmado", cancellationToken);
             return AppointmentResponse.Desde(appointment);
@@ -191,7 +208,7 @@ namespace LegalManager.Application.Appointments.Services
             var appointment = await appointmentsRepository.GetByIdAsync(id, cancellationToken);
             if (appointment == null) return null;
 
-            EnsureCanAccess(appointment);
+            await EnsureCanAccessAsync(appointment, cancellationToken);
 
             appointment.Cancel();
             await appointmentsRepository.SaveAsync(cancellationToken);
@@ -204,14 +221,27 @@ namespace LegalManager.Application.Appointments.Services
             var appointment = await appointmentsRepository.GetByIdAsync(id, cancellationToken);
             if (appointment == null) return null;
 
-            EnsureCanAccess(appointment);
+            await EnsureCanAccessAsync(appointment, cancellationToken);
 
             if (await appointmentsRepository.HasScheduleConflictAsync(appointment.LawyerId, request.Date, request.Time, request.EndTime, excludingAppointmentId: id, cancellationToken: cancellationToken))
                 throw new InvalidOperationException("El abogado ya tiene un turno en ese horario.");
 
-            appointment.Reschedule(request.Date, request.Time, request.EndTime);
+            var keepConfirmed = currentUser.IsAdmin || currentUser.IsLawyer;
+            appointment.Reschedule(request.Date, request.Time, request.EndTime, keepConfirmed);
             await appointmentsRepository.SaveAsync(cancellationToken);
             await NotifyAppointmentAsync(appointment, "Turno reprogramado", cancellationToken);
+            return AppointmentResponse.Desde(appointment);
+        }
+
+        public async Task<AppointmentResponse?> UpdateDetailsAsync(Guid id, UpdateAppointmentDetailsRequest request, CancellationToken cancellationToken = default)
+        {
+            var appointment = await appointmentsRepository.GetByIdAsync(id, cancellationToken);
+            if (appointment == null) return null;
+
+            await EnsureCanManageAsync(appointment, cancellationToken);
+
+            appointment.UpdateDetails(request.Title, request.Reason, request.Location, request.Notes, request.IsVirtual, request.MeetingUrl);
+            await appointmentsRepository.SaveAsync(cancellationToken);
             return AppointmentResponse.Desde(appointment);
         }
 
@@ -220,7 +250,7 @@ namespace LegalManager.Application.Appointments.Services
             var appointment = await appointmentsRepository.GetByIdAsync(id, cancellationToken);
             if (appointment == null) return false;
 
-            EnsureCanAccess(appointment);
+            await EnsureCanManageAsync(appointment, cancellationToken);
 
             await NotifyAppointmentAsync(appointment, "Recordatorio de turno", cancellationToken);
             appointment.MarkReminderEmailSent();
@@ -245,7 +275,7 @@ namespace LegalManager.Application.Appointments.Services
                     appointment.Location,
                     appointment.IsVirtual,
                     appointment.MeetingUrl,
-                    $"Con Dr./Dra. {lawyer?.FullName ?? "Cantori Abogados"}.",
+                    $"Abog. {lawyer?.FullName ?? "Cantori Abogados"}.",
                     cancellationToken);
             }
 
@@ -329,11 +359,38 @@ namespace LegalManager.Application.Appointments.Services
             return allAppointments.Any(a => a.ClientId == clientId && a.LawyerId == currentUser.Id);
         }
 
-        private void EnsureCanAccess(Appointment appointment)
+        private async Task EnsureCanManageAsync(Appointment appointment, CancellationToken cancellationToken)
         {
             if (currentUser.IsAdmin) return;
 
-            if (currentUser.IsLawyer && appointment.LawyerId == currentUser.Id) return;
+            if (currentUser.IsLawyer)
+            {
+                if (appointment.LawyerId == currentUser.Id) return;
+
+                if (appointment.CaseId.HasValue)
+                {
+                    var lawyerCaseIds = (await casesRepository.GetCaseIdsForLawyerAsync(currentUser.Id, cancellationToken)).ToHashSet();
+                    if (lawyerCaseIds.Contains(appointment.CaseId.Value)) return;
+                }
+            }
+
+            throw new ForbiddenException("Solo el administrador o un abogado interviniente pueden gestionar este turno.");
+        }
+
+        private async Task EnsureCanAccessAsync(Appointment appointment, CancellationToken cancellationToken)
+        {
+            if (currentUser.IsAdmin) return;
+
+            if (currentUser.IsLawyer)
+            {
+                if (appointment.LawyerId == currentUser.Id) return;
+
+                if (appointment.CaseId.HasValue)
+                {
+                    var lawyerCaseIds = (await casesRepository.GetCaseIdsForLawyerAsync(currentUser.Id, cancellationToken)).ToHashSet();
+                    if (lawyerCaseIds.Contains(appointment.CaseId.Value)) return;
+                }
+            }
 
             if (currentUser.IsClient && appointment.ClientId == currentUser.Id) return;
 

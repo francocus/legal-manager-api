@@ -11,6 +11,7 @@ using LegalManager.Application.Cases.Interfaces;
 using LegalManager.Application.Appointments.Interfaces;
 using LegalManager.Application.Documents.Interfaces;
 using LegalManager.Application.Common.Interfaces;
+using LegalManager.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -135,6 +136,34 @@ namespace LegalManager.Presentation.Controllers
         }
 
         [Authorize(Policy = Policies.AdminOrLawyer)]
+        [HttpPost("{id}/send-checklist-email")]
+        public async Task<IActionResult> SendChecklistEmail([FromRoute] Guid id, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var sent = await caseService.SendChecklistEmailAsync(id, cancellationToken);
+                if (!sent) return NotFound($"No existe un elemento con el id {id}.");
+                return Ok(new { message = "Listado de documentación enviado por correo al cliente." });
+            }
+            catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        }
+
+        public record TranslateMovementRequest(string Text);
+
+        [Authorize(Policy = Policies.AdminOrLawyer)]
+        [HttpPost("{id}/translate-movement")]
+        public async Task<IActionResult> TranslateMovement([FromRoute] Guid id, [FromBody] TranslateMovementRequest request, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var translated = await caseService.TranslateMovementAsync(id, request?.Text ?? string.Empty, cancellationToken);
+                return Ok(new { translatedText = translated });
+            }
+            catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+            catch (AiSummaryUnavailableException ex) { return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = ex.Message }); }
+        }
+
+        [Authorize(Policy = Policies.AdminsOnly)]
         [HttpDelete("{id}")]
         public async Task<ActionResult> Delete([FromRoute] Guid id, CancellationToken cancellationToken)
         {

@@ -23,6 +23,10 @@ namespace LegalManager.Application.Cases.Interfaces
 
         Task<bool> SendCaseReminderEmailAsync(Guid id, string kind, CancellationToken cancellationToken = default);
 
+        Task<bool> SendChecklistEmailAsync(Guid id, CancellationToken cancellationToken = default);
+
+        Task<string> TranslateMovementAsync(Guid id, string rawMovement, CancellationToken cancellationToken = default);
+
         Task<CaseResponse?> ChangeStatusAsync(Guid id, ChangeStatusRequest request, CancellationToken cancellationToken = default);
 
         Task<CaseResponse?> AddLawyerAsync(Guid id, AddLawyerRequest request, CancellationToken cancellationToken = default);

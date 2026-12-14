@@ -14,5 +14,7 @@ namespace LegalManager.Application.Cases.DTOs
         [param: StringLength(FieldLengths.LongText)] string? Notes,
         bool? IsExtrajudicial = null,
         string? Cuij = null,
+        [param: StringLength(FieldLengths.Court)] string? Court = null,
+        [param: StringLength(FieldLengths.OpposingParty)] string? OpposingParty = null,
         string? MedicalExpert = null);
 }

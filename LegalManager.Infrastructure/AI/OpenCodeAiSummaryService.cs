@@ -17,9 +17,23 @@ namespace LegalManager.Infrastructure.AI
         private const string SystemPrompt =
             "Redactás resúmenes de expedientes para un estudio jurídico. Te paso los datos registrados del expediente. Escribí un resumen profesional, claro y objetivo en español, usando EXCLUSIVAMENTE esos datos: no inventes hechos, fechas, montos, nombres ni documentos que no figuren. Devolvé solo el texto del resumen, en párrafos breves, sin títulos ni formato markdown.";
 
+        private const string TranslateMovementPrompt =
+            "Sos asistente de un estudio jurídico de Santa Fe, Argentina. Te paso un decreto, resolución o movimiento judicial (por ejemplo del sistema SISFE). Tu tarea es traducirlo a lenguaje claro, simple y tranquilizador para que lo entienda el cliente del estudio en 2 o 3 oraciones breves en español rioplatense. No inventes fechas, montos ni datos que no estén en el texto. Devolvé únicamente el texto traducido, sin títulos ni markdown.";
+
         private readonly LlmOptions llmSettings = options.Value;
 
-        public async Task<string> GenerateSummaryAsync(string caseContext, CancellationToken cancellationToken = default)
+        public Task<string> GenerateSummaryAsync(string caseContext, CancellationToken cancellationToken = default)
+            => CompleteAsync(SystemPrompt, caseContext, cancellationToken);
+
+        public Task<string> TranslateMovementForClientAsync(string rawMovement, string? caseTitle = null, CancellationToken cancellationToken = default)
+        {
+            var userPrompt = string.IsNullOrWhiteSpace(caseTitle)
+                ? rawMovement
+                : $"Carátula: {caseTitle}\nMovimiento / Proveído:\n{rawMovement}";
+            return CompleteAsync(TranslateMovementPrompt, userPrompt, cancellationToken);
+        }
+
+        private async Task<string> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken)
         {
             var apiKey = llmSettings.ApiKey?.Trim().Trim('<', '>');
             if (string.IsNullOrWhiteSpace(apiKey))
@@ -28,7 +42,7 @@ namespace LegalManager.Infrastructure.AI
             var request = new ChatCompletionRequest
             {
                 Model = llmSettings.Model,
-                Messages = [new ChatMessage("system", SystemPrompt), new ChatMessage("user", caseContext)],
+                Messages = [new ChatMessage("system", systemPrompt), new ChatMessage("user", userPrompt)],
                 Temperature = llmSettings.Temperature,
                 MaxTokens = llmSettings.MaxOutputTokens,
                 ReasoningEffort = string.IsNullOrWhiteSpace(llmSettings.ReasoningEffort) ? null : llmSettings.ReasoningEffort

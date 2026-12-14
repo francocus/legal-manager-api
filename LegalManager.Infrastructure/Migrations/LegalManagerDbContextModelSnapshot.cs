@@ -47,8 +47,8 @@ namespace LegalManager.Infrastructure.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("Area")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<Guid?>("CaseId")
                         .HasColumnType("uniqueidentifier");
@@ -126,8 +126,8 @@ namespace LegalManager.Infrastructure.Migrations
 
                     b.Property<string>("Area")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<string>("CaseNumber")
                         .IsRequired()
@@ -142,6 +142,10 @@ namespace LegalManager.Infrastructure.Migrations
 
                     b.Property<DateOnly?>("ClosingDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("Court")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uniqueidentifier");
@@ -198,6 +202,10 @@ namespace LegalManager.Infrastructure.Migrations
                     b.Property<string>("Notes")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("OpposingParty")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
