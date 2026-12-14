@@ -18,20 +18,21 @@ namespace LegalManager.Infrastructure.Persistence
             var fileStorage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
             var logger = scope.ServiceProvider.GetRequiredService<ILogger<LegalManagerDbContext>>();
 
-            // Verificamos si los usuarios de la seed de prueba ya existen en la base de datos
+            // Verificamos si la seed completa del TIF ya está cargada en la base de datos
             var hasDemoLawyer = await context.Set<Lawyer>().AnyAsync(l => l.Email == "abogado@legalmanager.local");
             var hasDemoClient = await context.Set<Client>().AnyAsync(c => c.Email == "cliente@legalmanager.local");
+            var hasTifSeed = await context.Cases.AnyAsync(c => c.CaseNumber == "EXP-2026-008");
 
-            // Si falta alguno de los roles de prueba (como ocurre al desplegar sobre una base con datos viejos),
+            // Si falta alguno de los roles de prueba o la marca de la seed completa del TIF,
             // o si se solicitó explícitamente, forzamos el reseteo limpio completo.
-            if (!hasDemoLawyer || !hasDemoClient)
+            if (!hasDemoLawyer || !hasDemoClient || !hasTifSeed)
             {
-                logger.LogInformation("No se detectaron los usuarios de la seed de prueba ('abogado@legalmanager.local' o 'cliente@legalmanager.local'). Forzando reinicialización limpia...");
+                logger.LogInformation("No se detectó la seed completa del TIF ('EXP-2026-008' o usuarios base). Forzando reinicialización limpia...");
                 forceReset = true;
             }
             else if (!forceReset)
             {
-                logger.LogInformation("La base de datos ya contiene los usuarios de la seed de prueba requeridos, se omite el seed.");
+                logger.LogInformation("La base de datos ya contiene la seed completa del TIF, se omite el seed.");
                 return;
             }
 
@@ -50,9 +51,9 @@ namespace LegalManager.Infrastructure.Persistence
                     DELETE FROM Admins;");
             }
 
-            logger.LogInformation("Iniciando seed de datos de prueba con roles Admin, Abogado y Cliente...");
+            logger.LogInformation("Iniciando seed completa del TIF con roles Admin, Abogados y Clientes...");
 
-            // 1. Usuarios con roles (Admin, Abogado, Cliente)
+            // 1. Usuarios con roles (Admin, 3 Abogados, 3 Clientes activos + 1 Cliente en Papelera)
             var admin = new Admin(
                 "Admin",
                 "Sistema",
@@ -62,20 +63,46 @@ namespace LegalManager.Infrastructure.Persistence
             admin.ConfirmEmail();
             context.Set<Admin>().Add(admin);
 
-            var lawyer = new Lawyer(
-                "Franco",
-                "Cuscianna",
+            var lawyer1 = new Lawyer(
+                "Mateo",
+                "Quiroga",
                 "30111222",
                 "abogado@legalmanager.local",
                 passwordHasher.Hash("Abogado123!"),
                 "T° 50 F° 123",
                 "341-555-1234",
                 ["Civil", "Familia", "Comercial"],
-                "{\"days\":[\"Lunes\",\"Martes\",\"Miércoles\",\"Jueves\",\"Viernes\"],\"timeSlots\":[\"09:00\",\"10:00\",\"11:00\",\"12:00\",\"13:00\",\"14:00\",\"15:00\",\"16:00\",\"17:00\"]}");
-            lawyer.ConfirmEmail();
-            context.Set<Lawyer>().Add(lawyer);
+                "{\"days\":[1,2,3,4,5],\"slots\":[\"09:00\",\"10:30\",\"12:00\",\"14:00\",\"15:30\",\"17:00\"]}");
+            lawyer1.ConfirmEmail();
+            context.Set<Lawyer>().Add(lawyer1);
 
-            var client = new Client(
+            var lawyer2 = new Lawyer(
+                "Sofía",
+                "Martínez",
+                "32444555",
+                "sofia.martinez@legalmanager.local",
+                passwordHasher.Hash("Abogado123!"),
+                "T° 54 F° 218",
+                "341-555-2345",
+                ["Laboral", "Civil"],
+                "{\"days\":[1,2,3,4,5],\"slots\":[\"09:00\",\"10:30\",\"12:00\",\"14:00\",\"15:30\"]}");
+            lawyer2.ConfirmEmail();
+            context.Set<Lawyer>().Add(lawyer2);
+
+            var lawyer3 = new Lawyer(
+                "Martín",
+                "López",
+                "29777888",
+                "martin.lopez@legalmanager.local",
+                passwordHasher.Hash("Abogado123!"),
+                "T° 48 F° 091",
+                "341-555-3456",
+                ["Penal", "Comercial"],
+                "{\"days\":[1,2,3,4,5],\"slots\":[\"10:30\",\"12:00\",\"14:00\",\"15:30\",\"17:00\"]}");
+            lawyer3.ConfirmEmail();
+            context.Set<Lawyer>().Add(lawyer3);
+
+            var client1 = new Client(
                 "Agustín",
                 "Angelini",
                 "40999888",
@@ -83,13 +110,48 @@ namespace LegalManager.Infrastructure.Persistence
                 passwordHasher.Hash("Cliente123!"),
                 "341-555-8899",
                 "Bv. Oroño 1234, Rosario");
-            client.ConfirmEmail();
-            context.Set<Client>().Add(client);
+            client1.ConfirmEmail();
+            context.Set<Client>().Add(client1);
+
+            var client2 = new Client(
+                "Valentina",
+                "Rossi",
+                "38654321",
+                "valentina.rossi@legalmanager.local",
+                passwordHasher.Hash("Cliente123!"),
+                "341-555-6677",
+                "Av. Pellegrini 1850, Rosario");
+            client2.ConfirmEmail();
+            context.Set<Client>().Add(client2);
+
+            // Cliente 3 con perfil incompleto (sin dirección) para demostrar el aviso de "Completá tu perfil"
+            var client3 = new Client(
+                "Lucas",
+                "Fernández",
+                "41222333",
+                "lucas.fernandez@legalmanager.local",
+                passwordHasher.Hash("Cliente123!"),
+                "341-555-7711",
+                null);
+            client3.ConfirmEmail();
+            context.Set<Client>().Add(client3);
+
+            // Cliente en Papelera para pruebas de restauración de usuarios
+            var deletedClient = new Client(
+                "Diego",
+                "Morales",
+                "35111999",
+                "diego.morales@legalmanager.local",
+                passwordHasher.Hash("Cliente123!"),
+                "341-555-9000",
+                "Córdoba 1420, Rosario");
+            deletedClient.ConfirmEmail();
+            deletedClient.Deactivate();
+            context.Set<Client>().Add(deletedClient);
 
             await context.SaveChangesAsync();
 
-            // 2. Expedientes (Cases)
-            // Caso 1: Activo
+            // 2. Expedientes (8 casos: cubre Activo, Pendiente, Cerrado, las 5 áreas legales, multi-área, multi-abogado y Papelera)
             var case1 = new Case(
                 "EXP-2026-001",
                 "Divorcio vincular de común acuerdo",
@@ -97,26 +159,24 @@ namespace LegalManager.Infrastructure.Persistence
                 DateOnly.FromDateTime(DateTime.Now.AddMonths(-1)),
                 "Trámite de divorcio vincular presentado de común acuerdo con propuesta reguladora de bienes familiares.",
                 "Audiencia fijada para ratificación y homologación judicial.",
-                client.Id,
-                lawyer,
-                lawyer.Id);
+                client1.Id,
+                lawyer1,
+                lawyer1.Id);
             context.Cases.Add(case1);
 
-            // Caso 2: Pendiente
             var case2 = new Case(
                 "EXP-2026-002",
                 "Sucesión testamentaria Gómez",
                 "Civil",
-                DateOnly.FromDateTime(DateTime.Now.AddDays(-15)),
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-18)),
                 "Apertura de juicio sucesorio testamentario, inventario y avalúo de bienes relictos.",
                 "A la espera de informes de la Dirección Provincial del Registro General.",
-                client.Id,
-                lawyer,
-                lawyer.Id);
+                client1.Id,
+                lawyer1,
+                lawyer1.Id);
             case2.ChangeStatus(CaseStatus.Pendiente);
             context.Cases.Add(case2);
 
-            // Caso 3: Cerrado
             var case3 = new Case(
                 "EXP-2026-003",
                 "Cobro ejecutivo de pagaré",
@@ -124,15 +184,84 @@ namespace LegalManager.Infrastructure.Persistence
                 DateOnly.FromDateTime(DateTime.Now.AddMonths(-3)),
                 "Juicio ejecutivo por cobro de pagaré comercial con embargo preventivo trabado.",
                 "Convenio de cancelación extrajudicial homologado e íntegramente cancelado.",
-                client.Id,
-                lawyer,
+                client1.Id,
+                lawyer1,
                 admin.Id);
             case3.ChangeStatus(CaseStatus.Cerrado);
             context.Cases.Add(case3);
 
+            // Caso 4: Laboral + Multi-abogado (Sofía + Mateo)
+            var case4 = new Case(
+                "EXP-2026-004",
+                "Despido injustificado e indemnización",
+                "Laboral",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-25)),
+                "Demanda laboral por despido sin justa causa, diferencias salariales y entrega de certificados Art. 80 LCT.",
+                "Contestación de demanda presentada. Pendiente audiencia de conciliación.",
+                client2.Id,
+                lawyer2,
+                lawyer2.Id);
+            case4.AddLawyer(lawyer1);
+            context.Cases.Add(case4);
+
+            // Caso 5: Penal (aislado para Dr. Martín López y Admin)
+            var case5 = new Case(
+                "EXP-2026-005",
+                "Defensa en causa penal — Lesiones culposas",
+                "Penal",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-12)),
+                "Asistencia técnica en etapa de investigación penal preparatoria por siniestro vial.",
+                "Pericia accidentológica en curso ante Fiscalía.",
+                client3.Id,
+                lawyer3,
+                lawyer3.Id);
+            context.Cases.Add(case5);
+
+            // Caso 6: Multi-área ("Civil, Comercial") + Multi-abogado (Mateo + Martín)
+            var case6 = new Case(
+                "EXP-2026-006",
+                "Incumplimiento contractual y daños y perjuicios",
+                "Civil, Comercial",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-20)),
+                "Reclamo por incumplimiento de contrato de suministro comercial y reparación de daños emergentes.",
+                "Prueba documental ofrecida. Pendiente informe pericial contable.",
+                client2.Id,
+                lawyer1,
+                admin.Id);
+            case6.AddLawyer(lawyer3);
+            context.Cases.Add(case6);
+
+            // Caso 7: Pendiente + Multi-área ("Laboral, Civil")
+            var case7 = new Case(
+                "EXP-2026-007",
+                "Accidente de trabajo in itinere",
+                "Laboral, Civil",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-9)),
+                "Determinación de incapacidad laboral ante Comisión Médica y eventual acción civil.",
+                "A la espera de turno para junta médica evaluadora.",
+                client3.Id,
+                lawyer2,
+                lawyer2.Id);
+            case7.ChangeStatus(CaseStatus.Pendiente);
+            context.Cases.Add(case7);
+
+            // Caso 8: En Papelera para pruebas de restauración de expedientes
+            var case8 = new Case(
+                "EXP-2026-008",
+                "Reclamo extrajudicial archivado",
+                "Civil",
+                DateOnly.FromDateTime(DateTime.Now.AddMonths(-2)),
+                "Reclamo preliminar por medianería resuelto antes de iniciar demanda.",
+                "Movido a papelera para demostración de restauración.",
+                client1.Id,
+                lawyer1,
+                admin.Id);
+            case8.Deactivate();
+            context.Cases.Add(case8);
+
             await context.SaveChangesAsync();
 
-            // 3. Documentos (PDFs reales en IFileStorage)
+            // 3. Documentos (cubre los 5 DocumentType, Resumen IA Aprobado, Resumen IA Pendiente, Constancia y Papelera)
             var samplePdfBytes = Encoding.ASCII.GetBytes(
                 "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n" +
                 "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
@@ -140,101 +269,190 @@ namespace LegalManager.Infrastructure.Persistence
                 "4 0 obj\n<< /Length 44 >>\nstream\nBT /F1 12 Tf 100 700 Td (Documento Legal) Tj ET\nendstream\nendobj\nxref\n0 5\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000214 00000 n \ntrailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n308\n%%EOF\n"
             );
 
-            // Doc 1 (Caso 1)
+            // Escrito (Caso 1)
             var path1 = await fileStorage.SaveAsync(case1.Id, "Demanda_Inicial.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
-            var doc1 = new Document(case1.Id, "Demanda_Inicial.pdf", path1, "application/pdf", samplePdfBytes.Length, DocumentType.Escrito, lawyer.Id);
+            var doc1 = new Document(case1.Id, "Demanda_Inicial.pdf", path1, "application/pdf", samplePdfBytes.Length, DocumentType.Escrito, lawyer1.Id);
             context.Documents.Add(doc1);
 
-            // Doc 2 (Caso 1)
+            // Contrato (Caso 1)
             var path2 = await fileStorage.SaveAsync(case1.Id, "Convenio_Regulador.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
-            var doc2 = new Document(case1.Id, "Convenio_Regulador.pdf", path2, "application/pdf", samplePdfBytes.Length, DocumentType.Contrato, lawyer.Id);
+            var doc2 = new Document(case1.Id, "Convenio_Regulador.pdf", path2, "application/pdf", samplePdfBytes.Length, DocumentType.Contrato, lawyer1.Id);
             context.Documents.Add(doc2);
 
-            // Doc 3 (Caso 2)
+            // Prueba (Caso 2)
             var path3 = await fileStorage.SaveAsync(case2.Id, "Testamento_Olografo.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
-            var doc3 = new Document(case2.Id, "Testamento_Olografo.pdf", path3, "application/pdf", samplePdfBytes.Length, DocumentType.Prueba, lawyer.Id);
+            var doc3 = new Document(case2.Id, "Testamento_Olografo.pdf", path3, "application/pdf", samplePdfBytes.Length, DocumentType.Prueba, lawyer1.Id);
             context.Documents.Add(doc3);
 
-            // Doc 4 (Caso 3: Resumen IA)
-            var summaryText = "Expediente de cobro ejecutivo finalizado con éxito. El demandado saldó el total de la deuda según convenio.";
-            var path4 = await fileStorage.SaveAsync(case3.Id, "ResumenIA.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
-            var doc4 = Document.CreateAiSummary(case3.Id, "ResumenIA.pdf", path4, summaryText, lawyer.Id);
-            doc4.Approve(admin.Id);
+            // Escrito (Caso 4)
+            var path4 = await fileStorage.SaveAsync(case4.Id, "Contestacion_Demanda_Laboral.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
+            var doc4 = new Document(case4.Id, "Contestacion_Demanda_Laboral.pdf", path4, "application/pdf", samplePdfBytes.Length, DocumentType.Escrito, lawyer2.Id);
             context.Documents.Add(doc4);
 
-            // Doc 5 (En papelera para pruebas)
-            var path5 = await fileStorage.SaveAsync(case1.Id, "Borrador_Antiguo.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
-            var doc5 = new Document(case1.Id, "Borrador_Antiguo.pdf", path5, "application/pdf", samplePdfBytes.Length, DocumentType.Escrito, lawyer.Id);
-            doc5.Deactivate();
+            // Expediente (Caso 5 - cubre DocumentType.Expediente)
+            var path5 = await fileStorage.SaveAsync(case5.Id, "Caratula_Y_Actuaciones_Penales.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
+            var doc5 = new Document(case5.Id, "Caratula_Y_Actuaciones_Penales.pdf", path5, "application/pdf", samplePdfBytes.Length, DocumentType.Expediente, lawyer3.Id);
             context.Documents.Add(doc5);
 
-            // 4. Turnos (Appointments)
-            // Turno 1: Mañana (Pendiente)
+            // Contrato (Caso 6)
+            var path6 = await fileStorage.SaveAsync(case6.Id, "Contrato_Suministro_Comercial.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
+            var doc6 = new Document(case6.Id, "Contrato_Suministro_Comercial.pdf", path6, "application/pdf", samplePdfBytes.Length, DocumentType.Contrato, lawyer1.Id);
+            context.Documents.Add(doc6);
+
+            // Resumen IA Aprobado (Caso 3)
+            var summaryApprovedText = "Expediente de cobro ejecutivo finalizado con éxito. El demandado saldó el total de la deuda según convenio homologado.";
+            var path7 = await fileStorage.SaveAsync(case3.Id, "ResumenIA_EXP-2026-003.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
+            var doc7 = Document.CreateAiSummary(case3.Id, "ResumenIA_EXP-2026-003.pdf", path7, summaryApprovedText, lawyer1.Id);
+            doc7.Approve(admin.Id);
+            context.Documents.Add(doc7);
+
+            // Resumen IA Pendiente de Revisión (Caso 6 - permite aprobar en vivo durante la defensa)
+            var summaryPendingText = "Resumen generado por IA sobre demanda de incumplimiento contractual y prueba pericial pendiente.";
+            var path8 = await fileStorage.SaveAsync(case6.Id, "ResumenIA_Pendiente_EXP-2026-006.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
+            var doc8 = Document.CreateAiSummary(case6.Id, "ResumenIA_Pendiente_EXP-2026-006.pdf", path8, summaryPendingText, lawyer1.Id);
+            context.Documents.Add(doc8);
+
+            // Constancia PDF generada (Caso 2 - DocumentType.Generado sin IA)
+            var path9 = await fileStorage.SaveAsync(case2.Id, "Constancia_EXP-2026-002.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
+            var doc9 = new Document(case2.Id, "Constancia_EXP-2026-002.pdf", path9, "application/pdf", samplePdfBytes.Length, DocumentType.Generado, lawyer1.Id);
+            context.Documents.Add(doc9);
+
+            // Documento en Papelera para pruebas
+            var path10 = await fileStorage.SaveAsync(case1.Id, "Borrador_Antiguo.pdf", new MemoryStream(samplePdfBytes), "application/pdf");
+            var doc10 = new Document(case1.Id, "Borrador_Antiguo.pdf", path10, "application/pdf", samplePdfBytes.Length, DocumentType.Escrito, lawyer1.Id);
+            doc10.Deactivate();
+            context.Documents.Add(doc10);
+
+            // 4. Turnos (8 turnos: cubre Pendiente, Confirmado, Cancelado, Finalizado, primera consulta sin expediente y Papelera)
+            // Turno 1: Hoy (Confirmado)
             var app1 = new Appointment(
-                "Solicitud de turno",
-                DateOnly.FromDateTime(DateTime.Now.AddDays(1)),
-                new TimeOnly(10, 0),
-                new TimeOnly(11, 0),
-                "Consulta inicial por sucesión",
-                "Civil",
+                "Audiencia de ratificación",
+                DateOnly.FromDateTime(DateTime.Now),
+                new TimeOnly(15, 30),
+                new TimeOnly(17, 0),
+                "Control previo a audiencia de divorcio",
+                "Familia",
                 "Oficina Central - Piso 2",
-                "Reunión presencial para revisión de documentación hereditaria.",
-                client.Id,
-                lawyer.Id,
-                case2.Id);
+                "Traer DNI original y copia del convenio firmado.",
+                client1.Id,
+                lawyer1.Id,
+                case1.Id);
+            app1.Confirm();
             context.Appointments.Add(app1);
 
-            // Turno 2: Próxima semana (Confirmado)
+            // Turno 2: Mañana (Pendiente — para confirmar/cancelar en vivo)
             var app2 = new Appointment(
+                "Consulta inicial por sucesión",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(1)),
+                new TimeOnly(10, 30),
+                new TimeOnly(12, 0),
+                "Revisión de documentación hereditaria",
+                "Civil",
+                "Oficina Central - Piso 2",
+                "Reunión presencial para revisión de partidas y testamento.",
+                client1.Id,
+                lawyer1.Id,
+                case2.Id);
+            context.Appointments.Add(app2);
+
+            // Turno 3: Mañana con Sofía (Confirmado)
+            var app3 = new Appointment(
+                "Preparación audiencia laboral",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(1)),
+                new TimeOnly(14, 0),
+                new TimeOnly(15, 30),
+                "Preparación de instancia conciliatoria",
+                "Laboral",
+                "Estudio Anexo - Sala B",
+                "Repasar liquidación final y testigos propuestos.",
+                client2.Id,
+                lawyer2.Id,
+                case4.Id);
+            app3.Confirm();
+            context.Appointments.Add(app3);
+
+            // Turno 4: En 2 días (Pendiente SIN expediente — Primera consulta)
+            var app4 = new Appointment(
+                "Primera consulta legal",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(2)),
+                new TimeOnly(10, 30),
+                new TimeOnly(12, 0),
+                "Asesoramiento comercial preventivo",
+                "Comercial",
+                "Oficina Central - Sala 1",
+                "Consulta sin expediente previo para evaluar inicio de trámite.",
+                client3.Id,
+                lawyer3.Id,
+                null);
+            context.Appointments.Add(app4);
+
+            // Turno 5: En 3 días (Confirmado)
+            var app5 = new Appointment(
                 "Firma de convenio regulador",
                 DateOnly.FromDateTime(DateTime.Now.AddDays(3)),
-                new TimeOnly(11, 0),
                 new TimeOnly(12, 0),
+                new TimeOnly(13, 30),
                 "Firma de convenio",
                 "Familia",
                 "Sala de Reuniones A",
                 "Firma de escrito conjunto de divorcio.",
-                client.Id,
-                lawyer.Id,
+                client1.Id,
+                lawyer1.Id,
                 case1.Id);
-            app2.Confirm();
-            context.Appointments.Add(app2);
+            app5.Confirm();
+            context.Appointments.Add(app5);
 
-            // Turno 3: Pasado (Finalizado)
-            var app3 = new Appointment(
-                "Entrevista preliminar de divorcio",
-                DateOnly.FromDateTime(DateTime.Now.AddDays(-7)),
-                new TimeOnly(15, 0),
-                new TimeOnly(16, 0),
-                "Consulta preliminar",
-                "Familia",
+            // Turno 6: En 4 días (Cancelado — cubre el 4.º estado)
+            var app6 = new Appointment(
+                "Revisión de oficios judiciales",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(4)),
+                new TimeOnly(9, 0),
+                new TimeOnly(10, 30),
+                "Control de oficios diligenciados",
+                "Civil",
+                "Oficina Central - Piso 2",
+                "Cancelado por reprogramación solicitada por el cliente.",
+                client1.Id,
+                lawyer1.Id,
+                case2.Id);
+            app6.Cancel();
+            context.Appointments.Add(app6);
+
+            // Turno 7: Pasado (Finalizado)
+            var app7 = new Appointment(
+                "Entrevista de cierre comercial",
+                DateOnly.FromDateTime(DateTime.Now.AddDays(-5)),
+                new TimeOnly(15, 30),
+                new TimeOnly(17, 0),
+                "Entrega de constancia de pago",
+                "Comercial",
                 "Oficina 104",
-                "Primera reunión informativa con el cliente.",
-                client.Id,
-                lawyer.Id,
-                case1.Id);
-            app3.Confirm();
-            context.Appointments.Add(app3);
+                "Reunión de cierre tras homologación de acuerdo.",
+                client1.Id,
+                lawyer1.Id,
+                case3.Id);
+            app7.Confirm();
+            context.Appointments.Add(app7);
 
-            // Turno 4: En papelera para pruebas
-            var app4 = new Appointment(
+            // Turno 8: En Papelera para pruebas
+            var app8 = new Appointment(
                 "Turno reprogramado anterior",
                 DateOnly.FromDateTime(DateTime.Now.AddDays(5)),
-                new TimeOnly(16, 0),
+                new TimeOnly(15, 30),
                 new TimeOnly(17, 0),
                 "Revisión documental",
                 "Civil",
                 "Despacho B",
-                "Cancelado por cambio de fecha.",
-                client.Id,
-                lawyer.Id,
+                "Enviado a papelera por cambio de fecha.",
+                client1.Id,
+                lawyer1.Id,
                 case2.Id);
-            app4.Deactivate();
-            context.Appointments.Add(app4);
+            app8.Deactivate();
+            context.Appointments.Add(app8);
 
             await context.SaveChangesAsync();
 
-            logger.LogInformation("Seed de datos ficticios completado exitosamente: 3 usuarios, 3 expedientes, 5 documentos y 4 turnos creados.");
+            logger.LogInformation("Seed completa del TIF finalizada: 8 usuarios (1 en papelera), 8 expedientes (1 en papelera), 10 documentos (1 en papelera) y 8 turnos (1 en papelera).");
         }
     }
 }
