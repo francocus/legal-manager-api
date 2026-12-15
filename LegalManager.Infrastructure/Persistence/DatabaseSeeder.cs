@@ -23,10 +23,12 @@ namespace LegalManager.Infrastructure.Persistence
             var hasDemoClient = await context.Set<Client>().AnyAsync(c => c.Email == "cliente@legalmanager.local");
             var hasTifSeed = await context.Cases.AnyAsync(c => c.CaseNumber == "EXP-2026-008");
             var hasUnlinkedClient = await context.Set<Client>().AnyAsync(c => c.Email == "camila.sosa@legalmanager.local");
+            var hasUnverifiedLawyer = await context.Set<Lawyer>().AnyAsync(l => l.Email == "sofia.mendoza@legalmanager.local");
+            var hasUnverifiedClient = await context.Set<Client>().AnyAsync(c => c.Email == "martin.gomez@legalmanager.local");
 
-            // Si falta alguno de los roles de prueba, la marca de la seed del TIF o el cliente sin vínculo,
+            // Si falta alguno de los roles de prueba, la marca de la seed del TIF o los usuarios sin verificar,
             // o si se solicitó explícitamente, forzamos el reseteo limpio completo.
-            if (!hasDemoLawyer || !hasDemoClient || !hasTifSeed || !hasUnlinkedClient)
+            if (!hasDemoLawyer || !hasDemoClient || !hasTifSeed || !hasUnlinkedClient || !hasUnverifiedLawyer || !hasUnverifiedClient)
             {
                 logger.LogInformation("No se detectó la seed actualizada del TIF. Forzando reinicialización limpia...");
                 forceReset = true;
@@ -77,6 +79,19 @@ namespace LegalManager.Infrastructure.Persistence
             lawyer.ConfirmEmail();
             context.Set<Lawyer>().Add(lawyer);
 
+            // Abogada SIN verificar correo (para validar bloqueo de acceso y verificación manual por Admin)
+            var unverifiedLawyer = new Lawyer(
+                "Sofía",
+                "Mendoza",
+                "33888777",
+                "sofia.mendoza@legalmanager.local",
+                passwordHasher.Hash("Abogado123!"),
+                "T° 54 F° 310",
+                "341-555-3344",
+                ["Civil", "Familia"],
+                "{\"days\":[1,2,3,4,5],\"slots\":[\"09:00\",\"10:30\",\"12:00\",\"14:00\"]}");
+            context.Set<Lawyer>().Add(unverifiedLawyer);
+
             // Cliente principal (perfil completo)
             var client1 = new Client(
                 "Nicolás",
@@ -124,6 +139,17 @@ namespace LegalManager.Infrastructure.Persistence
                 "San Martín 980, Rosario");
             unlinkedClient.ConfirmEmail();
             context.Set<Client>().Add(unlinkedClient);
+
+            // Cliente 5 SIN verificar correo (para validar bloqueo de acceso y verificación manual por Admin)
+            var unverifiedClient = new Client(
+                "Martín",
+                "Gómez",
+                "42555666",
+                "martin.gomez@legalmanager.local",
+                passwordHasher.Hash("Cliente123!"),
+                "341-555-2233",
+                "Mitre 650, Rosario");
+            context.Set<Client>().Add(unverifiedClient);
 
             // Cliente en Papelera para pruebas de restauración de usuarios
             var deletedClient = new Client(
@@ -313,10 +339,10 @@ namespace LegalManager.Infrastructure.Persistence
             app1.Confirm();
             context.Appointments.Add(app1);
 
-            // Turno 2: Miércoles 16/12 (Solicitado — Nicolás Pereyra, listo para confirmar/cancelar en vivo)
+            // Turno 2: Jueves 17/12 (Solicitado — Nicolás Pereyra, posterior a la defensa del 16/12 19:30, listo para confirmar/cancelar en vivo)
             var app2 = new Appointment(
                 "Consulta inicial por sucesión",
-                new DateOnly(2026, 12, 16),
+                new DateOnly(2026, 12, 17),
                 new TimeOnly(10, 30),
                 new TimeOnly(12, 0),
                 "Revisión de documentación hereditaria",
@@ -328,12 +354,12 @@ namespace LegalManager.Infrastructure.Persistence
                 case2.Id);
             context.Appointments.Add(app2);
 
-            // Turno 3: Miércoles 16/12 (Solicitado SIN expediente — Lucas Fernández, primera consulta)
+            // Turno 3: Viernes 18/12 (Solicitado SIN expediente — Lucas Fernández, posterior a la defensa del 16/12 19:30)
             var app3 = new Appointment(
                 "Primera consulta legal",
-                new DateOnly(2026, 12, 16),
-                new TimeOnly(14, 0),
-                new TimeOnly(15, 30),
+                new DateOnly(2026, 12, 18),
+                new TimeOnly(10, 30),
+                new TimeOnly(12, 0),
                 "Asesoramiento laboral preventivo",
                 "Laboral",
                 "Oficina Central - Sala 1",
