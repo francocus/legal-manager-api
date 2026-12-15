@@ -191,6 +191,12 @@ var app = builder.Build();
 
 try
 {
+    using (var scope = app.Services.CreateScope())
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<LegalManagerDbContext>();
+        await dbContext.Database.MigrateAsync();
+    }
+
     await DatabaseSeeder.SeedAsync(app.Services);
 }
 catch (Exception ex)
