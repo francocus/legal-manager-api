@@ -215,17 +215,16 @@ Para la generación de resúmenes de causas con Inteligencia Artificial, la API 
    | Rol | Nombre | Email | Contraseña | Detalle |
    |---|---|---|---|---|
    | **Administrador** | Admin Sistema | `admin@legalmanager.local` | `Admin123!` | Gestión global y papelera |
-   | **Abogado 1** | Mateo Quiroga | `abogado@legalmanager.local` | `Abogado123!` | `Civil, Familia, Comercial` |
-   | **Abogado 2** | Sofía Martínez | `sofia.martinez@legalmanager.local` | `Abogado123!` | `Laboral, Civil` |
-   | **Abogado 3** | Martín López | `martin.lopez@legalmanager.local` | `Abogado123!` | `Penal, Comercial` |
-   | **Cliente 1** | Agustín Angelini | `cliente@legalmanager.local` | `Cliente123!` | Perfil completo |
-   | **Cliente 2** | Valentina Rossi | `valentina.rossi@legalmanager.local` | `Cliente123!` | Perfil completo |
+   | **Abogado** | Mateo Quiroga | `abogado@legalmanager.local` | `Abogado123!` | `Civil, Comercial, Penal, Laboral, Familia` (L-V) |
+   | **Cliente 1** | Nicolás Pereyra | `cliente@legalmanager.local` | `Cliente123!` | Perfil completo (vinculado) |
+   | **Cliente 2** | Valentina Rossi | `valentina.rossi@legalmanager.local` | `Cliente123!` | Perfil completo (vinculada) |
    | **Cliente 3** | Lucas Fernández | `lucas.fernandez@legalmanager.local` | `Cliente123!` | Perfil incompleto (sin dirección) |
+   | **Cliente 4** | Camila Sosa | `camila.sosa@legalmanager.local` | `Cliente123!` | Sin vínculo con Mateo (solo visible para Admin) |
    | **En Papelera** | Diego Morales | `diego.morales@legalmanager.local` | `Cliente123!` | Baja lógica (para restaurar) |
 
-   - **Expedientes (8):** `EXP-2026-001` a `EXP-2026-008`, cubriendo `Activo`, `Pendiente` y `Cerrado`, las 5 áreas legales (`Civil`, `Comercial`, `Penal`, `Laboral`, `Familia`), casos multi-área y multi-abogado, y 1 causa en papelera.
+   - **Expedientes (8):** `EXP-2026-001` a `EXP-2026-008`, cubriendo `En trámite`, `Iniciado` y `Cerrado`, las 5 áreas legales (`Civil`, `Comercial`, `Penal`, `Laboral`, `Familia`), casos multi-área y 1 causa en papelera.
    - **Documentos (10 PDFs):** cubre los 5 `DocumentType` (`Escrito`, `Expediente`, `Contrato`, `Prueba`, `Generado`), un Resumen IA aprobado, un Resumen IA pendiente de revisión, una Constancia PDF y 1 borrador en papelera.
-   - **Turnos (8):** cubre `Pendiente`, `Confirmado`, `Cancelado`, `Finalizado`, 1 turno de primera consulta sin expediente (`CaseId = null`) y 1 turno en papelera.
+   - **Turnos (8):** cubre `Solicitado`, `Confirmado`, `Cancelado`, `Realizado`, 1 turno de primera consulta sin expediente (`CaseId = null`) y 1 turno en papelera.
 
 ---
 

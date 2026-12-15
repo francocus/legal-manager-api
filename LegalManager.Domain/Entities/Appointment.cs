@@ -20,7 +20,7 @@ namespace LegalManager.Domain.Entities
         public AppointmentStatus Status { get; private set; }
         public AppointmentStatus EffectiveStatus =>
             Status == AppointmentStatus.Confirmado && Date.ToDateTime(Time) < DateTime.Now
-                ? AppointmentStatus.Finalizado
+                ? AppointmentStatus.Realizado
                 : Status;
         public string? Area { get; private set; }
         public string? Location { get; private set; }
@@ -57,7 +57,7 @@ namespace LegalManager.Domain.Entities
             Time = time;
             EndTime = endTime;
             Reason = reason;
-            Status = AppointmentStatus.Pendiente;
+            Status = AppointmentStatus.Solicitado;
             Area = area;
             Location = location;
             Notes = notes;
@@ -97,7 +97,7 @@ namespace LegalManager.Domain.Entities
             Date = newDate;
             Time = newTime;
             EndTime = newEndTime;
-            Status = AppointmentStatus.Pendiente;
+            Status = AppointmentStatus.Solicitado;
         }
 
         public void UpdateNotes(string? location, string? notes)

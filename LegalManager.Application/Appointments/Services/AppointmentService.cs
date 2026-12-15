@@ -37,6 +37,8 @@ namespace LegalManager.Application.Appointments.Services
 
             var area = relatedCase != null ? relatedCase.Area : request.Area;
             var appointment = new Appointment(request.Title, request.Date, request.Time, request.EndTime, request.Reason, area, request.Location, request.Notes, request.ClientId, request.LawyerId, request.CaseId);
+            if (currentUser.IsAdmin || currentUser.IsLawyer)
+                appointment.Confirm();
 
             if (await appointmentsRepository.HasScheduleConflictAsync(request.LawyerId, request.Date, request.Time, request.EndTime, null, cancellationToken))
                 throw new InvalidOperationException("El abogado ya tiene un turno en ese horario.");

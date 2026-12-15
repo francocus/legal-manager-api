@@ -54,7 +54,7 @@ namespace LegalManager.Domain.Entities
             CaseNumber = caseNumber;
             Title = title;
             Area = area;
-            Status = CaseStatus.Activo;
+            Status = CaseStatus.EnTramite;
             StartDate = startDate;
             LastUpdate = startDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             Description = description;

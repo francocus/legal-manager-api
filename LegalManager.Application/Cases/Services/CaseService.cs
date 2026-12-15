@@ -154,7 +154,7 @@ namespace LegalManager.Application.Cases.Services
             var allAppointments = await appointmentsRepository.GetAllAsync(cancellationToken);
             var hasActiveAppointments = allAppointments
                 .Any(a => a.CaseId == id
-                    && a.EffectiveStatus != AppointmentStatus.Cancelado && a.EffectiveStatus != AppointmentStatus.Finalizado);
+                    && a.EffectiveStatus != AppointmentStatus.Cancelado && a.EffectiveStatus != AppointmentStatus.Realizado);
 
             if (hasActiveAppointments)
                 throw new InvalidOperationException($"El expediente con id {id} tiene turnos activos asociados.");
