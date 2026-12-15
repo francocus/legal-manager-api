@@ -101,6 +101,23 @@ namespace LegalManager.Infrastructure.Persistence
                     changed = true;
                 }
 
+                var legacyLawyer = await context.Set<Lawyer>()
+                    .FirstOrDefaultAsync(l => l.Email == "abogado@legalmanager.local" && l.FirstName == "Franco");
+                if (legacyLawyer != null)
+                {
+                    legacyLawyer.UpdateDetails("Mateo", "Quiroga", legacyLawyer.Dni, legacyLawyer.Email);
+                    legacyLawyer.UpdateSchedule("{\"days\":[1,2,3,4,5],\"slots\":[\"09:00\",\"10:30\",\"12:00\",\"14:00\",\"15:30\",\"17:00\"]}");
+                    changed = true;
+                }
+
+                var legacyClient = await context.Set<Client>()
+                    .FirstOrDefaultAsync(c => c.Email == "cliente@legalmanager.local" && c.FirstName == "Agustín");
+                if (legacyClient != null)
+                {
+                    legacyClient.UpdateDetails("Nicolás", "Pereyra", legacyClient.Dni, legacyClient.Email);
+                    changed = true;
+                }
+
                 if (changed)
                     await context.SaveChangesAsync();
 
@@ -135,21 +152,21 @@ namespace LegalManager.Infrastructure.Persistence
             context.Set<Admin>().Add(admin);
 
             var lawyer = new Lawyer(
-                "Franco",
-                "Cuscianna",
+                "Mateo",
+                "Quiroga",
                 "30111222",
                 "abogado@legalmanager.local",
                 passwordHasher.Hash("Abogado123!"),
                 "T° 50 F° 123",
                 "341-555-1234",
                 ["Civil", "Familia", "Comercial"],
-                "{\"days\":[\"Lunes\",\"Martes\",\"Miércoles\",\"Jueves\",\"Viernes\"],\"timeSlots\":[\"09:00\",\"10:00\",\"11:00\",\"12:00\",\"13:00\",\"14:00\",\"15:00\",\"16:00\",\"17:00\"]}");
+                "{\"days\":[1,2,3,4,5],\"slots\":[\"09:00\",\"10:30\",\"12:00\",\"14:00\",\"15:30\",\"17:00\"]}");
             lawyer.ConfirmEmail();
             context.Set<Lawyer>().Add(lawyer);
 
             var client = new Client(
-                "Agustín",
-                "Angelini",
+                "Nicolás",
+                "Pereyra",
                 "40999888",
                 "cliente@legalmanager.local",
                 passwordHasher.Hash("Cliente123!"),
@@ -185,7 +202,7 @@ namespace LegalManager.Infrastructure.Persistence
                 client.Id,
                 lawyer,
                 lawyer.Id);
-            case2.ChangeStatus(CaseStatus.Pendiente);
+            case2.ChangeStatus(CaseStatus.Iniciado);
             context.Cases.Add(case2);
 
             // Caso 3: Cerrado
@@ -412,7 +429,7 @@ namespace LegalManager.Infrastructure.Persistence
                 lauraClient.Id,
                 pabloLawyer,
                 pabloAdmin.Id);
-            cantoriCase2.ChangeStatus(CaseStatus.Pendiente);
+            cantoriCase2.ChangeStatus(CaseStatus.Iniciado);
             cantoriCase2.UpdateCantoriMeta(
                 isExtrajudicial: true,
                 opposingParty: "La Segunda Cooperativa de Seguros",

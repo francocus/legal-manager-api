@@ -21,7 +21,7 @@ namespace LegalManager.Domain.Entities
         public AppointmentStatus Status { get; private set; }
         public AppointmentStatus EffectiveStatus =>
             Status == AppointmentStatus.Confirmado && Date.ToDateTime(EndTime) < ArgentinaClock.Now
-                ? AppointmentStatus.Finalizado
+                ? AppointmentStatus.Realizado
                 : Status;
         public string? Area { get; private set; }
         public string? Location { get; private set; }
@@ -61,7 +61,7 @@ namespace LegalManager.Domain.Entities
             Time = time;
             EndTime = endTime;
             Reason = reason;
-            Status = AppointmentStatus.Pendiente;
+            Status = AppointmentStatus.Solicitado;
             Area = area;
             Location = location;
             Notes = notes;
@@ -103,7 +103,7 @@ namespace LegalManager.Domain.Entities
             Date = newDate;
             Time = newTime;
             EndTime = newEndTime;
-            Status = keepConfirmed ? AppointmentStatus.Confirmado : AppointmentStatus.Pendiente;
+            Status = keepConfirmed ? AppointmentStatus.Confirmado : AppointmentStatus.Solicitado;
             ReminderEmailSentAt = null;
         }
 

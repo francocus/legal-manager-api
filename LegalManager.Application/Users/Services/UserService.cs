@@ -290,7 +290,7 @@ namespace LegalManager.Application.Users.Services
             var allAppointments = await appointmentsRepository.GetAllAsync(cancellationToken);
             var hasActiveAppointments = allAppointments
                 .Any(a => (a.ClientId == id || a.LawyerId == id)
-                    && a.EffectiveStatus != AppointmentStatus.Cancelado && a.EffectiveStatus != AppointmentStatus.Finalizado);
+                    && a.EffectiveStatus != AppointmentStatus.Cancelado && a.EffectiveStatus != AppointmentStatus.Realizado);
 
             if (hasActiveCases || hasActiveAppointments)
                 throw new InvalidOperationException($"El usuario con id {id} tiene expedientes o turnos activos y no puede ser desactivado.");

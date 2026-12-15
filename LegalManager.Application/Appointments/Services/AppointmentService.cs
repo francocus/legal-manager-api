@@ -48,6 +48,23 @@ namespace LegalManager.Application.Appointments.Services
             var area = relatedCase != null ? relatedCase.Area : request.Area;
             var appointment = new Appointment(request.Title, request.Date, request.Time, request.EndTime, request.Reason, area, request.Location, request.Notes, request.ClientId, request.LawyerId, request.CaseId, request.IsVirtual, request.MeetingUrl);
 
+            if (currentUser.IsAdmin || currentUser.IsLawyer)
+            {
+                appointment.Confirm();
+                if (appointment.IsVirtual && string.IsNullOrWhiteSpace(appointment.MeetingUrl))
+                {
+                    var shortCode = appointment.Id.ToString("N")[..8];
+                    var autoUrl = $"https://meet.jit.si/CantoriAbogados-{shortCode}";
+                    appointment.UpdateDetails(
+                        appointment.Title,
+                        appointment.Reason,
+                        appointment.Location,
+                        appointment.Notes,
+                        true,
+                        autoUrl);
+                }
+            }
+
             if (await appointmentsRepository.HasScheduleConflictAsync(request.LawyerId, request.Date, request.Time, request.EndTime, null, cancellationToken))
                 throw new InvalidOperationException("El abogado ya tiene un turno en ese horario.");
 

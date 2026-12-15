@@ -2,9 +2,9 @@ namespace LegalManager.Domain.Enums
 {
     public enum AppointmentStatus
     {
-        Pendiente,
-        Confirmado,
-        Cancelado,
-        Finalizado
+        Solicitado = 0,
+        Confirmado = 1,
+        Cancelado = 2,
+        Realizado = 3
     }
 }
